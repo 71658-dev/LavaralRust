@@ -1,4 +1,5 @@
 {% extends "layouts.admin" %}
+{% set nav = "users" %}
 {% import "components.ui" as ui %}
 {% block title %}{{ user.name if user else "New user" }}{% endblock %}
 {% block content %}

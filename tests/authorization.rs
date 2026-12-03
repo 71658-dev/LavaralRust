@@ -75,3 +75,18 @@ async fn entries_are_only_reachable_through_their_own_type(app: Application) -> 
         .assert_not_found();
     Ok(())
 }
+
+#[laravel::test]
+async fn the_admin_sidebar_marks_the_current_section_and_hides_admin_links(app: Application) -> laravel::Result<()> {
+    let admin = User::factory().admin().create().await?;
+    let author = User::factory().create().await?;
+
+    app.get("/admin/media")
+        .acting_as(&admin)
+        .await
+        .assert_ok()
+        .assert_see_html(r#"href="/admin/media" class="admin-nav-link" aria-current="page""#)
+        .assert_see_html(r#"href="/admin/users""#);
+    app.get("/admin/media").acting_as(&author).await.assert_ok().assert_dont_see_html(r#"href="/admin/users""#);
+    Ok(())
+}

@@ -1,5 +1,6 @@
 {% extends "layouts.site" %}
 {% import "components.ui" as ui %}
+{% set nav = "latest" %}
 {% block content %}
 <h1 class="mb-8 font-serif text-3xl font-semibold">Latest</h1>
 {% for card in entries.data %}

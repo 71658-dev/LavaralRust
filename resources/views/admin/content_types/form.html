@@ -1,4 +1,5 @@
 {% extends "layouts.admin" %}
+{% set nav = "content-types" %}
 {% import "components.ui" as ui %}
 {% from "components.field_row" import field_row %}
 {% block title %}{{ content_type.name if content_type else "New content type" }}{% endblock %}

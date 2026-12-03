@@ -1,4 +1,8 @@
 @import 'tailwindcss';
+@import '@fontsource-variable/inter';
+@import '@fontsource-variable/jetbrains-mono';
+@import '@fontsource-variable/newsreader/opsz.css';
+@import '@fontsource-variable/space-grotesk';
 
 @source '../views';
 @source '../js';
@@ -7,79 +11,248 @@
 @source not '../../storage';
 @source not '../../target';
 
+/* "Oxide" tokens from design/tokens.css, registered with Tailwind so they also work as utilities (bg-surface, text-muted, rounded-lg, font-display...) */
 @theme {
-    --font-sans: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-    --font-serif: ui-serif, Georgia, Cambria, 'Times New Roman', serif;
+    --color-bg: #f7f5f1;
+    --color-surface: #ffffff;
+    --color-surface-sunken: #faf8f5;
+    --color-chip: #efeae2;
+
+    --color-ink: #1b1915;
+    --color-ink-2: #4a453e;
+    --color-muted: #6b655c;
+
+    --color-border: #e4dfd6;
+    --color-border-strong: #cfc7ba;
+    --color-divider-soft: #efeae2;
+
+    --color-accent: #b3401c;
+    --color-accent-hover: #8a2f12;
+    --color-accent-soft: #f6e3da;
+    --color-accent-on-soft: #8a2f12;
+    --color-accent-on-dark: #f0a07e;
+
+    --color-success-bg: #e3f0e6;
+    --color-success-fg: #1e5b30;
+
+    --font-display: 'Space Grotesk Variable', 'Space Grotesk', system-ui, sans-serif;
+    --font-body: 'Inter Variable', Inter, system-ui, sans-serif;
+    --font-sans: var(--font-body);
+    --font-mono: 'JetBrains Mono Variable', 'JetBrains Mono', ui-monospace, monospace;
+    --font-reading: 'Newsreader Variable', Newsreader, Georgia, serif;
+
+    --radius-sm: 6px;
+    --radius-md: 10px;
+    --radius-lg: 14px;
+    --radius-xl: 16px;
+    --radius-pill: 999px;
+}
+
+:root {
+    --sidebar-bg: #1b1915;
+    --sidebar-fg: #d9d3c9;
+    --sidebar-active-bg: #2e2a24;
+    --sidebar-divider: #36312a;
+    --sidebar-muted: #a39c90;
+
+    --control-h: 44px;
+    --content-max: 1200px;
+    --sidebar-w: 248px;
+}
+
+@layer base {
+    body {
+        @apply bg-bg font-body text-ink antialiased;
+    }
+    input:focus,
+    textarea:focus,
+    select:focus,
+    button:focus-visible,
+    a:focus-visible {
+        outline: 2px solid var(--color-accent);
+        outline-offset: 1px;
+    }
 }
 
 @layer components {
+    /* Buttons: outline by default, then primary (rust), dark (ink) and danger variants */
     .btn {
-        @apply inline-flex items-center justify-center gap-2 rounded-md border border-stone-300 bg-white px-3.5 py-2 text-sm font-medium text-stone-800 shadow-xs hover:bg-stone-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700;
+        @apply inline-flex min-h-(--control-h) items-center justify-center gap-2 rounded-md border border-border-strong bg-surface px-4 text-[15px] font-semibold whitespace-nowrap text-ink transition-colors hover:border-ink-2 disabled:cursor-not-allowed disabled:opacity-60;
     }
     .btn-primary {
-        @apply border-teal-800 bg-teal-800 text-white hover:bg-teal-900;
+        @apply border-accent bg-accent text-white hover:border-accent-hover hover:bg-accent-hover;
+    }
+    .btn-dark {
+        @apply border-ink bg-ink text-white hover:border-ink-2 hover:bg-ink-2;
     }
     .btn-danger {
-        @apply border-red-300 text-red-700 hover:bg-red-50;
+        @apply border-border-strong text-accent hover:border-accent hover:bg-accent-soft;
+    }
+    .btn-icon {
+        @apply inline-flex size-(--control-h) items-center justify-center rounded-[9px];
     }
     .btn-link {
-        @apply text-sm font-medium text-teal-800 underline-offset-4 hover:underline;
+        @apply text-sm font-semibold text-accent underline-offset-4 hover:text-accent-hover hover:underline;
     }
+
+    /* Forms */
     .label {
-        @apply mb-1 block text-sm font-medium text-stone-800;
+        @apply mb-1.5 block text-sm font-semibold text-ink;
     }
     .input {
-        @apply block w-full rounded-md border border-stone-300 bg-white px-3 py-2 text-sm text-stone-900 shadow-xs placeholder:text-stone-400 focus:border-teal-700 focus:ring-2 focus:ring-teal-700/20 focus:outline-none read-only:bg-stone-100;
+        @apply block min-h-(--control-h) w-full rounded-md border border-border-strong bg-surface px-3.5 py-2 text-[15px] text-ink placeholder:text-muted read-only:bg-surface-sunken focus:border-accent;
+    }
+    textarea.input {
+        @apply py-3 leading-normal;
     }
     .input-error {
-        @apply border-red-500;
+        @apply border-accent;
     }
     .help {
-        @apply mt-1 text-xs text-stone-500;
+        @apply mt-1.5 text-[13px] text-muted;
     }
     .error-text {
-        @apply mt-1 text-sm text-red-700;
+        @apply mt-1.5 text-sm font-medium text-accent-hover;
     }
+
+    /* Surfaces */
     .card {
-        @apply rounded-lg border border-stone-200 bg-white p-6 shadow-xs;
+        @apply rounded-lg border border-border bg-surface p-6;
     }
+    .notice {
+        @apply mb-6 rounded-md border border-success-fg/20 bg-success-bg px-4 py-3 text-sm font-medium text-success-fg;
+    }
+
+    /* Pills */
     .badge {
-        @apply inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium;
+        @apply inline-flex items-center rounded-pill px-2.5 py-1 text-[13px] leading-none font-semibold whitespace-nowrap;
     }
     .badge-published {
-        @apply bg-teal-100 text-teal-900;
+        @apply bg-success-bg text-success-fg;
     }
     .badge-draft {
-        @apply bg-amber-100 text-amber-900;
+        @apply bg-chip text-ink-2;
     }
     .badge-muted {
-        @apply bg-stone-100 text-stone-700;
+        @apply bg-chip text-ink-2;
+    }
+    .badge-category {
+        @apply bg-accent-soft text-accent-on-soft;
+    }
+    .code-chip {
+        @apply rounded-sm bg-chip px-2 py-0.5 font-mono text-[13px] text-ink-2;
+    }
+
+    /* Data table: wrap in .table-scroll so it scrolls horizontally on phones */
+    .table-scroll {
+        @apply overflow-x-auto;
     }
     .table {
-        @apply w-full text-left text-sm;
+        @apply w-full border-collapse text-left text-sm;
     }
     .table th {
-        @apply border-b border-stone-200 px-3 py-2 font-medium text-stone-600;
+        @apply bg-surface-sunken px-6 py-3 font-semibold text-muted;
     }
     .table td {
-        @apply border-b border-stone-100 px-3 py-2 align-top;
+        @apply border-t border-divider-soft px-6 py-3.5 align-middle;
     }
+
+    /* Page header */
+    .page-header {
+        @apply flex flex-wrap items-center justify-between gap-4;
+    }
+    .page-title {
+        @apply m-0 font-display text-[32px] leading-tight font-bold tracking-[-0.02em];
+    }
+    .page-description {
+        @apply mt-1 text-muted;
+    }
+    .breadcrumb {
+        @apply mb-1 flex flex-wrap gap-2 text-sm text-muted;
+    }
+    .breadcrumb a {
+        @apply hover:text-accent;
+    }
+
+    /* Brand mark shared by public header, admin sidebar and login */
+    .logo-mark {
+        @apply flex size-7 shrink-0 items-center justify-center rounded-[7px] bg-accent font-mono text-sm font-medium text-white;
+    }
+
+    /* Admin shell: sidebar stacks above content once the viewport can't fit both */
+    .admin-shell {
+        @apply flex min-h-screen flex-wrap;
+    }
+    .admin-sidebar {
+        flex: 1 1 var(--sidebar-w);
+        @apply flex max-w-full flex-col gap-6 bg-(--sidebar-bg) px-3.5 py-5 text-(--sidebar-fg);
+    }
+    .admin-main {
+        flex: 999 1 560px;
+        @apply flex min-w-0 flex-col gap-7 px-5 pt-8 pb-14 sm:px-10;
+    }
+    .admin-nav-link {
+        @apply flex min-h-(--control-h) items-center gap-3 rounded-[9px] px-3 text-[15px] font-medium hover:bg-(--sidebar-active-bg) hover:text-white;
+    }
+    .admin-nav-link[aria-current='page'] {
+        @apply bg-(--sidebar-active-bg) text-white;
+    }
+    .admin-nav-link[aria-current='page'] svg {
+        @apply text-accent-on-dark;
+    }
+
+    /* Public site */
+    .site-container {
+        @apply mx-auto w-full max-w-(--content-max) px-5 sm:px-8;
+    }
+    .site-nav-link {
+        @apply rounded-[8px] px-3.5 py-2.5 hover:text-accent;
+    }
+    .site-nav-link[aria-current='page'] {
+        @apply text-accent;
+    }
+
     .prose-cms {
-        @apply leading-relaxed text-stone-800;
+        @apply font-reading text-[19px] leading-[1.7] text-ink;
     }
-    .prose-cms h1, .prose-cms h2, .prose-cms h3 {
-        @apply mt-6 mb-2 font-serif font-semibold text-stone-900;
+    .prose-cms h1,
+    .prose-cms h2,
+    .prose-cms h3 {
+        @apply mt-10 mb-3 font-display leading-tight font-semibold tracking-[-0.01em] text-ink;
     }
-    .prose-cms h2 { @apply text-2xl; }
-    .prose-cms h3 { @apply text-xl; }
-    .prose-cms p, .prose-cms ul, .prose-cms ol, .prose-cms pre, .prose-cms blockquote, .prose-cms table {
-        @apply my-4;
+    .prose-cms h2 {
+        @apply text-[28px];
     }
-    .prose-cms ul { @apply list-disc pl-6; }
-    .prose-cms ol { @apply list-decimal pl-6; }
-    .prose-cms a { @apply text-teal-800 underline; }
-    .prose-cms code { @apply rounded bg-stone-100 px-1 py-0.5 text-sm; }
-    .prose-cms pre { @apply overflow-x-auto rounded bg-stone-900 p-4 text-stone-100; }
-    .prose-cms pre code { @apply bg-transparent p-0; }
-    .prose-cms blockquote { @apply border-l-4 border-stone-300 pl-4 italic; }
+    .prose-cms h3 {
+        @apply text-[22px];
+    }
+    .prose-cms p,
+    .prose-cms ul,
+    .prose-cms ol,
+    .prose-cms pre,
+    .prose-cms blockquote,
+    .prose-cms table {
+        @apply my-5;
+    }
+    .prose-cms ul {
+        @apply list-disc pl-6;
+    }
+    .prose-cms ol {
+        @apply list-decimal pl-6;
+    }
+    .prose-cms a {
+        @apply text-accent underline underline-offset-2 hover:text-accent-hover;
+    }
+    .prose-cms code {
+        @apply rounded-sm bg-chip px-1.5 py-0.5 font-mono text-[0.8em];
+    }
+    .prose-cms pre {
+        @apply overflow-x-auto rounded-lg bg-ink p-5 text-[15px] text-[#ede9e2];
+    }
+    .prose-cms pre code {
+        @apply bg-transparent p-0 text-inherit;
+    }
+    .prose-cms blockquote {
+        @apply border-l-4 border-accent pl-5 text-ink-2 italic;
+    }
 }

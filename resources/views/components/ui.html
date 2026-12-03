@@ -1,6 +1,6 @@
 {% macro flash() %}
     {% if session("status") %}
-        <div role="status" class="mb-6 rounded-md border border-teal-200 bg-teal-50 px-4 py-3 text-sm text-teal-900">{{ session("status") }}</div>
+        <div role="status" class="notice">{{ session("status") }}</div>
     {% endif %}
 {% endmacro %}
 
@@ -11,12 +11,12 @@
 
 {% macro pagination(paginator) %}
     {% if paginator.last_page > 1 %}
-        <nav class="mt-6 flex flex-wrap items-center gap-1 text-sm" aria-label="Pagination">
+        <nav class="mt-8 flex flex-wrap items-center gap-1 text-sm" aria-label="Pagination">
             {% for link in paginator.links %}
                 {% if link.url %}
-                    <a href="{{ link.url }}" class="rounded px-3 py-1.5 {{ 'bg-teal-800 text-white' if link.active else 'text-stone-700 hover:bg-stone-100' }}" {% if link.active %}aria-current="page"{% endif %}>{{ link.label|safe }}</a>
+                    <a href="{{ link.url }}" class="inline-flex min-h-(--control-h) min-w-(--control-h) items-center justify-center rounded-md px-3 font-semibold {{ 'bg-ink text-white' if link.active else 'text-ink-2 hover:bg-chip' }}" {% if link.active %}aria-current="page"{% endif %}>{{ link.label|safe }}</a>
                 {% else %}
-                    <span class="px-3 py-1.5 text-stone-400">{{ link.label|safe }}</span>
+                    <span class="inline-flex min-h-(--control-h) items-center px-3 text-muted">{{ link.label|safe }}</span>
                 {% endif %}
             {% endfor %}
         </nav>

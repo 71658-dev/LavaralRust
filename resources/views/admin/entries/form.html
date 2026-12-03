@@ -1,4 +1,5 @@
 {% extends "layouts.admin" %}
+{% set nav = "content" %}
 {% import "components.ui" as ui %}
 {% block title %}{{ entry.title if entry else "New " ~ content_type.name|lower }}{% endblock %}
 {% block content %}

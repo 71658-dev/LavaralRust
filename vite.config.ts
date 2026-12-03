@@ -22,7 +22,10 @@ export default defineConfig({
         tailwindcss(),
     ]),
     server: {
-        host: 'localhost',
+        // Listen on every interface so a browser on the VM host can reach it through a port forward...
+        host: '0.0.0.0',
+        origin: 'http://localhost:5173',
+        cors: { origin: 'http://localhost:8000' },
         // The app writes to storage/ and Cargo to target/: neither is a change to the frontend.
         watch: { ignored: ['**/storage/**', '**/target/**'] },
     },
