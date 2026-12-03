@@ -1,0 +1,16 @@
+{% extends "layouts.site" %}
+{% import "components.ui" as ui %}
+{% block title %}{{ content_type.name }} · {{ app_name }}{% endblock %}
+{% block content %}
+<h1 class="mb-2 font-serif text-3xl font-semibold">{{ content_type.name }}</h1>
+{% if content_type.description %}<p class="mb-8 text-stone-600">{{ content_type.description }}</p>{% endif %}
+{% for card in entries.data %}
+    <article class="mb-6 border-b border-stone-200 pb-6">
+        {% if card.published_at %}<p class="mb-1 text-xs text-stone-500">{{ card.published_at|date("%B %-d, %Y") }}</p>{% endif %}
+        <h2 class="font-serif text-2xl font-semibold"><a href="{{ card.url }}" class="hover:text-teal-800">{{ card.title }}</a></h2>
+    </article>
+{% else %}
+    <p class="text-stone-600">Nothing here yet.</p>
+{% endfor %}
+{{ ui.pagination(entries) }}
+{% endblock %}

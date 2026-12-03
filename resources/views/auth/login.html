@@ -1,0 +1,23 @@
+{% extends "layouts.auth" %}
+{% block title %}Log in{% endblock %}
+{% block content %}
+<h1 class="mb-6 text-lg font-semibold">Log in to manage content</h1>
+<form method="POST" action="/login" class="space-y-4" novalidate>
+    {{ csrf_field() }}
+    <div>
+        <label class="label" for="email">Email</label>
+        <input class="input {{ 'input-error' if error('email') }}" id="email" name="email" type="email" value="{{ old('email', '') }}" autocomplete="username" required autofocus {% if error('email') %}aria-describedby="email-error" aria-invalid="true"{% endif %}>
+        {{ ui.field_error('email') }}
+    </div>
+    <div>
+        <label class="label" for="password">Password</label>
+        <input class="input" id="password" name="password" type="password" autocomplete="current-password" required>
+        {{ ui.field_error('password') }}
+    </div>
+    <label class="flex items-center gap-2 text-sm">
+        <input type="checkbox" name="remember" value="1" class="rounded border-stone-300"> Remember me on this device
+    </label>
+    <button type="submit" class="btn btn-primary w-full">Log in</button>
+</form>
+<p class="mt-6 text-center text-sm"><a href="/forgot-password" class="btn-link">Forgot your password?</a></p>
+{% endblock %}

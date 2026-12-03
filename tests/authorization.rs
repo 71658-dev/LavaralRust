@@ -1,0 +1,77 @@
+use app::models::{ContentType, Entry, User};
+use laravel::model::create;
+use laravel::testing::prelude::*;
+
+#[laravel::test]
+async fn authors_cannot_manage_schemas_or_users(app: Application) -> laravel::Result<()> {
+    let author = User::factory().create().await?;
+
+    app.get("/admin/content-types").acting_as(&author).await.assert_forbidden();
+    app.get("/admin/users").acting_as(&author).await.assert_forbidden();
+    app.post("/admin/content-types")
+        .acting_as(&author)
+        .form([("name", "Hack"), ("slug", "hack")])
+        .await
+        .assert_forbidden();
+    Ok(())
+}
+
+#[laravel::test]
+async fn editors_cannot_manage_users_either(app: Application) -> laravel::Result<()> {
+    let editor = User::factory().editor().create().await?;
+
+    app.get("/admin/users").acting_as(&editor).await.assert_forbidden();
+    Ok(())
+}
+
+#[laravel::test]
+async fn authors_cannot_edit_someone_elses_entry(app: Application) -> laravel::Result<()> {
+    let author = User::factory().create().await?;
+    let other = User::factory().create().await?;
+    let content_type = ContentType::factory().create().await?;
+    let entry = create!(Entry::factory() { content_type: &content_type, author_id: Some(other.id) }).await?;
+
+    app.get(&format!("/admin/content-types/{}/entries/{}/edit", content_type.id, entry.id))
+        .acting_as(&author)
+        .await
+        .assert_forbidden();
+    Ok(())
+}
+
+#[laravel::test]
+async fn authors_cannot_publish_but_editors_can(app: Application) -> laravel::Result<()> {
+    let author = User::factory().create().await?;
+    let editor = User::factory().editor().create().await?;
+    let content_type = ContentType::factory().create().await?;
+    let uri = format!("/admin/content-types/{}/entries", content_type.id);
+
+    app.post(&uri)
+        .acting_as(&author)
+        .form([("title", "Mine"), ("slug", "mine"), ("status", "published")])
+        .await
+        .assert_invalid(&["status"]);
+
+    app.post(&uri)
+        .acting_as(&editor)
+        .form([("title", "Theirs"), ("slug", "theirs"), ("status", "published")])
+        .await
+        .assert_redirect();
+
+    app.assert_database_has("entries", json!({ "slug": "theirs", "status": "published" })).await;
+    app.assert_database_missing("entries", json!({ "slug": "mine" })).await;
+    Ok(())
+}
+
+#[laravel::test]
+async fn entries_are_only_reachable_through_their_own_type(app: Application) -> laravel::Result<()> {
+    let admin = User::factory().admin().create().await?;
+    let first = ContentType::factory().create().await?;
+    let second = ContentType::factory().create().await?;
+    let entry = create!(Entry::factory() { content_type: &first }).await?;
+
+    app.get(&format!("/admin/content-types/{}/entries/{}/edit", second.id, entry.id))
+        .acting_as(&admin)
+        .await
+        .assert_not_found();
+    Ok(())
+}

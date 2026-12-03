@@ -1,0 +1,37 @@
+{% extends "layouts.admin" %}
+{% import "components.ui" as ui %}
+{% block title %}{{ content_type.name }}{% endblock %}
+{% block content %}
+<div class="mb-6 flex flex-wrap items-center justify-between gap-4">
+    <div>
+        <p class="text-sm text-stone-500"><a href="/admin" class="hover:underline">Content</a> /</p>
+        <h1 class="text-2xl font-semibold">{{ content_type.name }}</h1>
+    </div>
+    <div class="flex gap-2">
+        {% if auth_user.role == "admin" %}<a href="/admin/content-types/{{ content_type.id }}/edit" class="btn">Edit schema</a>{% endif %}
+        <a href="/admin/content-types/{{ content_type.id }}/entries/create" class="btn btn-primary">New {{ content_type.name|lower }}</a>
+    </div>
+</div>
+<div class="card overflow-x-auto p-0">
+    <table class="table">
+        <thead><tr><th>Title</th><th>Status</th><th>Author</th><th>Updated</th><th></th></tr></thead>
+        <tbody>
+        {% for row in rows %}
+            <tr>
+                <td class="font-medium">{{ row.title }}<div class="font-mono text-xs text-stone-500">{{ row.slug }}</div></td>
+                <td>{{ ui.status_badge(row.status) }}</td>
+                <td>{{ row.author or "—" }}</td>
+                <td class="whitespace-nowrap text-stone-600">{{ row.updated_at|date("%Y-%m-%d %H:%M") }}</td>
+                <td class="whitespace-nowrap text-right">
+                    {% if row.status == "published" %}<a href="/content/{{ content_type.slug }}/{{ row.slug }}" class="btn-link">View</a>{% endif %}
+                    {% if row.can_edit %}<a href="/admin/content-types/{{ content_type.id }}/entries/{{ row.id }}/edit" class="btn-link ml-3">Edit</a>{% endif %}
+                </td>
+            </tr>
+        {% else %}
+            <tr><td colspan="5" class="text-stone-500">No entries yet.</td></tr>
+        {% endfor %}
+        </tbody>
+    </table>
+</div>
+{{ ui.pagination(entries) }}
+{% endblock %}

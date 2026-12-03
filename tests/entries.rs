@@ -1,0 +1,187 @@
+use app::models::{ContentType, Entry, EntryStatus, User};
+use laravel::model::create;
+use laravel::testing::prelude::*;
+
+async fn product_type(app: &Application, admin: &User) -> laravel::Result<ContentType> {
+    app.post("/admin/content-types")
+        .acting_as(admin)
+        .form([
+            ("name", "Product"),
+            ("slug", "products"),
+            ("fields[0][key]", "price"),
+            ("fields[0][label]", "Price"),
+            ("fields[0][kind]", "number"),
+            ("fields[0][required]", "1"),
+            ("fields[1][key]", "colour"),
+            ("fields[1][label]", "Colour"),
+            ("fields[1][kind]", "select"),
+            ("fields[1][options]", "red, blue"),
+            ("fields[2][key]", "body"),
+            ("fields[2][label]", "Body"),
+            ("fields[2][kind]", "rich_text"),
+        ])
+        .await
+        .assert_valid(&[])
+        .assert_redirect();
+
+    Ok(ContentType::first_where(ContentType::slug.eq("products")).await?.expect("content type was created"))
+}
+
+#[laravel::test]
+async fn admins_define_content_types_with_custom_fields(app: Application) -> laravel::Result<()> {
+    let admin = User::factory().admin().create().await?;
+    let products = product_type(&app, &admin).await?;
+
+    let keys: Vec<_> = products.field_defs().iter().map(|f| f.key.as_str()).collect();
+    assert_eq!(keys, ["price", "colour", "body"]);
+    assert_eq!(products.field_defs()[1].options, ["red", "blue"]);
+    Ok(())
+}
+
+#[laravel::test]
+async fn field_keys_are_validated(app: Application) -> laravel::Result<()> {
+    let admin = User::factory().admin().create().await?;
+
+    app.post("/admin/content-types")
+        .acting_as(&admin)
+        .form([
+            ("name", "Bad"),
+            ("slug", "bad"),
+            ("fields[0][key]", "Not Valid!"),
+            ("fields[0][label]", "X"),
+            ("fields[0][kind]", "text"),
+            ("fields[1][key]", "dup"),
+            ("fields[1][label]", "A"),
+            ("fields[1][kind]", "text"),
+            ("fields[2][key]", "dup"),
+            ("fields[2][label]", "B"),
+            ("fields[2][kind]", "text"),
+            ("fields[3][key]", "pick"),
+            ("fields[3][label]", "Pick"),
+            ("fields[3][kind]", "select"),
+        ])
+        .await
+        .assert_invalid(&["fields.0.key", "fields.2.key", "fields.3.options"]);
+    Ok(())
+}
+
+#[laravel::test]
+async fn entries_are_validated_against_their_schema(app: Application) -> laravel::Result<()> {
+    let admin = User::factory().admin().create().await?;
+    let products = product_type(&app, &admin).await?;
+    let uri = format!("/admin/content-types/{}/entries", products.id);
+
+    app.post(&uri)
+        .acting_as(&admin)
+        .form([("title", "Lamp"), ("slug", "lamp"), ("status", "draft"), ("fields[price]", "cheap"), ("fields[colour]", "green")])
+        .await
+        .assert_invalid(&["fields.price", "fields.colour"]);
+
+    app.post(&uri)
+        .acting_as(&admin)
+        .form([("title", "Lamp"), ("slug", "lamp"), ("status", "draft"), ("fields[colour]", "red")])
+        .await
+        .assert_invalid(&["fields.price"]);
+
+    app.post(&uri)
+        .acting_as(&admin)
+        .form([
+            ("title", "Lamp"),
+            ("slug", "lamp"),
+            ("status", "draft"),
+            ("fields[price]", "19.99"),
+            ("fields[colour]", "red"),
+            ("fields[sneaky]", "dropped"),
+        ])
+        .await
+        .assert_valid(&[])
+        .assert_redirect();
+
+    let entry = Entry::first_where(Entry::slug.eq("lamp")).await?.expect("entry was created");
+    assert_eq!(entry.data, json!({ "price": 19.99, "colour": "red" }));
+    assert_eq!(entry.status, EntryStatus::Draft);
+    assert_eq!(entry.author_id, Some(admin.id));
+    Ok(())
+}
+
+#[laravel::test]
+async fn slugs_are_unique_per_type(app: Application) -> laravel::Result<()> {
+    let admin = User::factory().admin().create().await?;
+    let first = ContentType::factory().create().await?;
+    let second = ContentType::factory().create().await?;
+    create!(Entry::factory() { content_type: &first, slug: "taken" }).await?;
+
+    app.post(&format!("/admin/content-types/{}/entries", first.id))
+        .acting_as(&admin)
+        .form([("title", "Again"), ("slug", "taken"), ("status", "draft")])
+        .await
+        .assert_invalid(&["slug"]);
+
+    app.post(&format!("/admin/content-types/{}/entries", second.id))
+        .acting_as(&admin)
+        .form([("title", "Elsewhere"), ("slug", "taken"), ("status", "draft")])
+        .await
+        .assert_valid(&[]);
+    Ok(())
+}
+
+#[laravel::test]
+async fn drafts_are_hidden_and_published_entries_render_safely(app: Application) -> laravel::Result<()> {
+    let admin = User::factory().admin().create().await?;
+    let products = product_type(&app, &admin).await?;
+    let uri = format!("/admin/content-types/{}/entries", products.id);
+
+    app.post(&uri)
+        .acting_as(&admin)
+        .form([
+            ("title", "Hidden"),
+            ("slug", "hidden"),
+            ("status", "draft"),
+            ("fields[price]", "1"),
+        ])
+        .await
+        .assert_valid(&[]);
+
+    app.post(&uri)
+        .acting_as(&admin)
+        .form([
+            ("title", "Shown <b>bold</b>"),
+            ("slug", "shown"),
+            ("status", "published"),
+            ("fields[price]", "42"),
+            ("fields[body]", "**Great** lamp<script>alert('x')</script>"),
+        ])
+        .await
+        .assert_valid(&[]);
+
+    app.get("/content/products/hidden").await.assert_not_found();
+
+    app.get("/content/products/shown")
+        .await
+        .assert_ok()
+        .assert_see("Shown &lt;b&gt;bold&lt;/b&gt;")
+        .assert_see_html("<strong>Great</strong>")
+        .assert_dont_see("<script>alert")
+        .assert_see("42");
+
+    app.get("/").await.assert_ok().assert_see("/content/products/shown").assert_dont_see("/content/products/hidden");
+    app.get("/content/products").await.assert_ok().assert_see("/content/products/shown");
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_entry_form_renders_every_field_kind(app: Application) -> laravel::Result<()> {
+    let admin = User::factory().admin().create().await?;
+    let products = product_type(&app, &admin).await?;
+
+    app.get(&format!("/admin/content-types/{}/entries/create", products.id))
+        .acting_as(&admin)
+        .await
+        .assert_ok()
+        .assert_see("fields[price]")
+        .assert_see("fields[colour]");
+
+    app.get(&format!("/admin/content-types/{}/edit", products.id)).acting_as(&admin).await.assert_ok();
+    app.get("/admin").acting_as(&admin).await.assert_ok().assert_see("Product");
+    Ok(())
+}

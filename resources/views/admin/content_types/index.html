@@ -1,0 +1,29 @@
+{% extends "layouts.admin" %}
+{% import "components.ui" as ui %}
+{% block title %}Content types{% endblock %}
+{% block content %}
+<div class="mb-6 flex items-center justify-between">
+    <h1 class="text-2xl font-semibold">Content types</h1>
+    <a href="/admin/content-types/create" class="btn btn-primary">New content type</a>
+</div>
+<div class="card overflow-x-auto p-0">
+    <table class="table">
+        <thead><tr><th>Name</th><th>Slug</th><th>Fields</th><th></th></tr></thead>
+        <tbody>
+        {% for ct in content_types %}
+            <tr>
+                <td class="font-medium">{{ ct.name }}</td>
+                <td><code>{{ ct.slug }}</code></td>
+                <td>{% for f in ct.fields %}<span class="badge badge-muted mr-1">{{ f.label }}</span>{% endfor %}</td>
+                <td class="text-right whitespace-nowrap">
+                    <a href="/admin/content-types/{{ ct.id }}/edit" class="btn-link">Edit schema</a>
+                    <a href="/admin/content-types/{{ ct.id }}/entries" class="btn-link ml-3">Entries</a>
+                </td>
+            </tr>
+        {% else %}
+            <tr><td colspan="4" class="text-stone-500">No content types yet.</td></tr>
+        {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endblock %}

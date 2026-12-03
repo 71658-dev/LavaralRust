@@ -1,0 +1,60 @@
+{% import "components.ui" as ui %}
+{% macro field_row(i, row, kinds, others, saved_keys) %}
+{% set locked = row.key is defined and row.key in saved_keys %}
+{% set kind = row.kind if row.kind is defined and row.kind else "text" %}
+{% set options = row.options if row.options is defined and row.options else "" %}
+<div data-field-row class="rounded-md border border-stone-200 bg-stone-50 p-4">
+    <div class="mb-3 flex items-center justify-between">
+        <span class="text-xs font-medium uppercase tracking-wide text-stone-500">Field <span data-row-number>{{ i + 1 }}</span></span>
+        <div class="flex gap-1">
+            <button type="button" class="btn px-2 py-1" data-action="up" aria-label="Move up">↑</button>
+            <button type="button" class="btn px-2 py-1" data-action="down" aria-label="Move down">↓</button>
+            <button type="button" class="btn btn-danger px-2 py-1" data-action="remove">Remove</button>
+        </div>
+    </div>
+    <div class="grid gap-3 md:grid-cols-3">
+        <div>
+            <label class="label">Label</label>
+            <input class="input" name="fields[{{ i }}][label]" value="{{ row.label if row.label is defined and row.label else '' }}" maxlength="100">
+            {{ ui.field_error('fields.' ~ i ~ '.label') }}
+        </div>
+        <div>
+            <label class="label">Key</label>
+            <input class="input font-mono" name="fields[{{ i }}][key]" value="{{ row.key if row.key is defined and row.key else '' }}" pattern="[a-z][a-z0-9_]{0,63}" maxlength="64" placeholder="e.g. price" {% if locked %}readonly title="Keys can't change once saved, because entries store their values under this key."{% endif %}>
+            {{ ui.field_error('fields.' ~ i ~ '.key') }}
+        </div>
+        <div>
+            <label class="label">Type</label>
+            <select class="input" name="fields[{{ i }}][kind]" data-kind>
+                {% for k in kinds %}<option value="{{ k.value }}" {% if k.value == kind %}selected{% endif %}>{{ k.label }}</option>{% endfor %}
+            </select>
+            {{ ui.field_error('fields.' ~ i ~ '.kind') }}
+        </div>
+        <div class="md:col-span-2">
+            <label class="label">Help text <span class="font-normal text-stone-500">(optional)</span></label>
+            <input class="input" name="fields[{{ i }}][help]" value="{{ row.help if row.help is defined and row.help else '' }}" maxlength="255">
+        </div>
+        <div>
+            <label class="label">Max length <span class="font-normal text-stone-500">(optional)</span></label>
+            <input class="input" name="fields[{{ i }}][max_length]" type="number" min="1" value="{{ row.max_length if row.max_length is defined and row.max_length else '' }}">
+            {{ ui.field_error('fields.' ~ i ~ '.max_length') }}
+        </div>
+        <div class="md:col-span-2" data-show-for="select">
+            <label class="label">Choices <span class="font-normal text-stone-500">(comma separated)</span></label>
+            <input class="input" name="fields[{{ i }}][options]" value="{{ options if options is string else options|join(', ') }}">
+            {{ ui.field_error('fields.' ~ i ~ '.options') }}
+        </div>
+        <div data-show-for="relation">
+            <label class="label">Links to</label>
+            <select class="input" name="fields[{{ i }}][target_type_id]">
+                <option value="">Choose a content type…</option>
+                {% for other in others %}<option value="{{ other.id }}" {% if row.target_type_id is defined and row.target_type_id|string == other.id|string %}selected{% endif %}>{{ other.name }}</option>{% endfor %}
+            </select>
+            {{ ui.field_error('fields.' ~ i ~ '.target_type_id') }}
+        </div>
+        <label class="flex items-center gap-2 text-sm md:col-span-3">
+            <input type="checkbox" name="fields[{{ i }}][required]" value="1" {% if row.required is defined and row.required %}checked{% endif %}> Required
+        </label>
+    </div>
+</div>
+{% endmacro %}

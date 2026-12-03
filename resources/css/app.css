@@ -1,0 +1,85 @@
+@import 'tailwindcss';
+
+@source '../views';
+@source '../js';
+
+@source not '../../src';
+@source not '../../storage';
+@source not '../../target';
+
+@theme {
+    --font-sans: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+    --font-serif: ui-serif, Georgia, Cambria, 'Times New Roman', serif;
+}
+
+@layer components {
+    .btn {
+        @apply inline-flex items-center justify-center gap-2 rounded-md border border-stone-300 bg-white px-3.5 py-2 text-sm font-medium text-stone-800 shadow-xs hover:bg-stone-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700;
+    }
+    .btn-primary {
+        @apply border-teal-800 bg-teal-800 text-white hover:bg-teal-900;
+    }
+    .btn-danger {
+        @apply border-red-300 text-red-700 hover:bg-red-50;
+    }
+    .btn-link {
+        @apply text-sm font-medium text-teal-800 underline-offset-4 hover:underline;
+    }
+    .label {
+        @apply mb-1 block text-sm font-medium text-stone-800;
+    }
+    .input {
+        @apply block w-full rounded-md border border-stone-300 bg-white px-3 py-2 text-sm text-stone-900 shadow-xs placeholder:text-stone-400 focus:border-teal-700 focus:ring-2 focus:ring-teal-700/20 focus:outline-none read-only:bg-stone-100;
+    }
+    .input-error {
+        @apply border-red-500;
+    }
+    .help {
+        @apply mt-1 text-xs text-stone-500;
+    }
+    .error-text {
+        @apply mt-1 text-sm text-red-700;
+    }
+    .card {
+        @apply rounded-lg border border-stone-200 bg-white p-6 shadow-xs;
+    }
+    .badge {
+        @apply inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium;
+    }
+    .badge-published {
+        @apply bg-teal-100 text-teal-900;
+    }
+    .badge-draft {
+        @apply bg-amber-100 text-amber-900;
+    }
+    .badge-muted {
+        @apply bg-stone-100 text-stone-700;
+    }
+    .table {
+        @apply w-full text-left text-sm;
+    }
+    .table th {
+        @apply border-b border-stone-200 px-3 py-2 font-medium text-stone-600;
+    }
+    .table td {
+        @apply border-b border-stone-100 px-3 py-2 align-top;
+    }
+    .prose-cms {
+        @apply leading-relaxed text-stone-800;
+    }
+    .prose-cms h1, .prose-cms h2, .prose-cms h3 {
+        @apply mt-6 mb-2 font-serif font-semibold text-stone-900;
+    }
+    .prose-cms h2 { @apply text-2xl; }
+    .prose-cms h3 { @apply text-xl; }
+    .prose-cms p, .prose-cms ul, .prose-cms ol, .prose-cms pre, .prose-cms blockquote, .prose-cms table {
+        @apply my-4;
+    }
+    .prose-cms ul { @apply list-disc pl-6; }
+    .prose-cms ol { @apply list-decimal pl-6; }
+    .prose-cms a { @apply text-teal-800 underline; }
+    .prose-cms code { @apply rounded bg-stone-100 px-1 py-0.5 text-sm; }
+    .prose-cms pre { @apply overflow-x-auto rounded bg-stone-900 p-4 text-stone-100; }
+    .prose-cms pre code { @apply bg-transparent p-0; }
+    .prose-cms blockquote { @apply border-l-4 border-stone-300 pl-4 italic; }
+}

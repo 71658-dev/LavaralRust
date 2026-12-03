@@ -1,0 +1,39 @@
+{% import "components.ui" as ui %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex">
+    <title>{% block title %}Admin{% endblock %} · {{ app_name }}</title>
+    {{ vite("resources/css/app.css") }}
+    {{ vite("resources/js/admin.js") }}
+</head>
+<body class="min-h-screen bg-stone-100 font-sans text-stone-900 antialiased">
+    <header class="bg-stone-900 text-stone-100">
+        <div class="mx-auto flex max-w-6xl flex-wrap items-center gap-x-6 gap-y-2 px-6 py-3">
+            <a href="/admin" class="font-serif text-lg font-semibold">{{ app_name }}</a>
+            <nav class="flex flex-1 flex-wrap items-center gap-4 text-sm text-stone-300">
+                <a href="/admin" class="hover:text-white">Content</a>
+                <a href="/admin/media" class="hover:text-white">Media</a>
+                {% if auth_user.role == "admin" %}
+                    <a href="/admin/content-types" class="hover:text-white">Content types</a>
+                    <a href="/admin/users" class="hover:text-white">Users</a>
+                {% endif %}
+                <a href="/" class="hover:text-white">View site</a>
+            </nav>
+            <div class="flex items-center gap-4 text-sm">
+                <a href="/admin/account" class="text-stone-300 hover:text-white">{{ auth_user.name }} <span class="text-stone-500">({{ auth_user.role }})</span></a>
+                <form method="POST" action="/logout">
+                    {{ csrf_field() }}
+                    <button type="submit" class="rounded border border-stone-600 px-3 py-1 text-stone-200 hover:bg-stone-800">Log out</button>
+                </form>
+            </div>
+        </div>
+    </header>
+    <main class="mx-auto max-w-6xl px-6 py-8">
+        {{ ui.flash() }}
+        {% block content %}{% endblock %}
+    </main>
+</body>
+</html>

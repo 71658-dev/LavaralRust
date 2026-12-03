@@ -1,0 +1,50 @@
+{% extends "layouts.admin" %}
+{% import "components.ui" as ui %}
+{% block title %}Dashboard{% endblock %}
+{% block content %}
+<div class="mb-8 flex flex-wrap items-end justify-between gap-4">
+    <div>
+        <h1 class="text-2xl font-semibold">Content</h1>
+        <p class="text-sm text-stone-600">{{ published }} published · {{ drafts }} drafts</p>
+    </div>
+    {% if auth_user.role == "admin" %}<a href="/admin/content-types/create" class="btn">New content type</a>{% endif %}
+</div>
+
+<div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+    {% for ct in content_types %}
+        <div class="card flex flex-col">
+            <h2 class="text-lg font-semibold">{{ ct.name }}</h2>
+            <p class="mb-4 flex-1 text-sm text-stone-600">{{ ct.description or "" }}</p>
+            <p class="mb-4 text-xs text-stone-500">{{ ct.fields|length }} custom field{{ "s" if ct.fields|length != 1 }} · <code>/content/{{ ct.slug }}</code></p>
+            <div class="flex gap-2">
+                <a href="/admin/content-types/{{ ct.id }}/entries" class="btn">Entries</a>
+                <a href="/admin/content-types/{{ ct.id }}/entries/create" class="btn btn-primary">New entry</a>
+            </div>
+        </div>
+    {% else %}
+        <div class="card sm:col-span-2 lg:col-span-3">
+            <p class="text-stone-600">There are no content types yet.{% if auth_user.role == "admin" %} <a href="/admin/content-types/create" class="btn-link">Create the first one.</a>{% endif %}</p>
+        </div>
+    {% endfor %}
+</div>
+
+<h2 class="mt-10 mb-3 text-lg font-semibold">{{ "Recent activity" if auth_user.role == "admin" else "Your recent activity" }}</h2>
+<div class="card overflow-x-auto p-0">
+    <table class="table">
+        <thead><tr><th>When</th><th>Action</th><th>User</th><th>Subject</th><th>IP</th></tr></thead>
+        <tbody>
+        {% for log in activity %}
+            <tr>
+                <td class="whitespace-nowrap text-stone-600">{{ log.created_at|date("%Y-%m-%d %H:%M") }}</td>
+                <td><code>{{ log.action }}</code>{% if log.detail %} <span class="text-stone-500">{{ log.detail }}</span>{% endif %}</td>
+                <td>{{ log.user_id if log.user_id else "—" }}</td>
+                <td>{% if log.subject_type %}{{ log.subject_type }} #{{ log.subject_id }}{% else %}—{% endif %}</td>
+                <td class="text-stone-500">{{ log.ip or "—" }}</td>
+            </tr>
+        {% else %}
+            <tr><td colspan="5" class="text-stone-500">No activity yet.</td></tr>
+        {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endblock %}

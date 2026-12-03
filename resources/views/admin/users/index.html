@@ -1,0 +1,27 @@
+{% extends "layouts.admin" %}
+{% import "components.ui" as ui %}
+{% block title %}Users{% endblock %}
+{% block content %}
+<div class="mb-6 flex items-center justify-between">
+    <h1 class="text-2xl font-semibold">Users</h1>
+    <a href="/admin/users/create" class="btn btn-primary">New user</a>
+</div>
+<div class="card overflow-x-auto p-0">
+    <table class="table">
+        <thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Status</th><th>Last login</th><th></th></tr></thead>
+        <tbody>
+        {% for u in users.data %}
+            <tr>
+                <td class="font-medium">{{ u.name }}</td>
+                <td>{{ u.email }}</td>
+                <td>{{ u.role|capitalize }}</td>
+                <td>{% if u.is_active %}<span class="badge badge-published">Active</span>{% else %}<span class="badge badge-muted">Deactivated</span>{% endif %}</td>
+                <td class="text-stone-600">{{ u.last_login_at|date("%Y-%m-%d %H:%M") if u.last_login_at else "Never" }}</td>
+                <td class="text-right"><a href="/admin/users/{{ u.id }}/edit" class="btn-link">Edit</a></td>
+            </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+</div>
+{{ ui.pagination(users) }}
+{% endblock %}

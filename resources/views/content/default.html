@@ -1,0 +1,34 @@
+{% extends "layouts.site" %}
+{% block title %}{{ entry.title }} · {{ app_name }}{% endblock %}
+{% block content %}
+<article>
+    <p class="mb-2 text-xs uppercase tracking-wide text-stone-500">
+        <a href="/content/{{ content_type.slug }}" class="hover:underline">{{ content_type.name }}</a>
+        {% if entry.published_at %} · {{ entry.published_at|date("%B %-d, %Y") }}{% endif %}
+    </p>
+    <h1 class="mb-8 font-serif text-4xl font-semibold leading-tight">{{ entry.title }}</h1>
+
+    {% for field in fields %}
+        <section class="mb-6">
+            {% if field.kind == "rich_text" %}
+                <div class="prose-cms">{{ field.html|safe }}</div>
+            {% elif field.kind == "media" %}
+                <figure>
+                    <img src="{{ field.url }}" alt="{{ field.label }}" class="w-full rounded-lg border border-stone-200" loading="lazy">
+                </figure>
+            {% else %}
+                <h2 class="text-xs font-medium uppercase tracking-wide text-stone-500">{{ field.label }}</h2>
+                {% if field.kind == "url" %}
+                    <p><a href="{{ field.url }}" rel="nofollow noopener noreferrer" class="btn-link break-all">{{ field.text }}</a></p>
+                {% elif field.kind == "relation" %}
+                    <p><a href="{{ field.url }}" class="btn-link">{{ field.text }}</a></p>
+                {% elif field.kind == "textarea" %}
+                    <p class="whitespace-pre-line text-lg text-stone-700">{{ field.text }}</p>
+                {% else %}
+                    <p class="text-lg">{{ field.text }}</p>
+                {% endif %}
+            {% endif %}
+        </section>
+    {% endfor %}
+</article>
+{% endblock %}

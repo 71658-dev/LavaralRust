@@ -1,0 +1,49 @@
+{% extends "layouts.admin" %}
+{% import "components.ui" as ui %}
+{% block title %}{{ user.name if user else "New user" }}{% endblock %}
+{% block content %}
+<h1 class="mb-6 text-2xl font-semibold">{{ "Edit " ~ user.name if user else "New user" }}</h1>
+<form method="POST" action="{{ '/admin/users/' ~ user.id if user else '/admin/users' }}" class="card max-w-xl space-y-4">
+    {{ csrf_field() }}
+    {% if user %}<input type="hidden" name="_method" value="PUT">{% endif %}
+    <div>
+        <label class="label" for="name">Name</label>
+        <input class="input" id="name" name="name" value="{{ old('name', user.name if user else '') }}" required maxlength="255">
+        {{ ui.field_error('name') }}
+    </div>
+    <div>
+        <label class="label" for="email">Email</label>
+        <input class="input" id="email" name="email" type="email" value="{{ old('email', user.email if user else '') }}" required maxlength="255" autocomplete="off">
+        {{ ui.field_error('email') }}
+    </div>
+    <div>
+        <label class="label" for="role">Role</label>
+        {% set role = old('role', user.role if user else 'author') %}
+        <select class="input" id="role" name="role">
+            {% for r in roles %}<option value="{{ r }}" {% if r == role %}selected{% endif %}>{{ r|capitalize }}</option>{% endfor %}
+        </select>
+        <p class="help">Admins manage everything. Editors edit and publish any entry. Authors write drafts and edit only their own entries.</p>
+        {{ ui.field_error('role') }}
+    </div>
+    {% if user %}
+        <label class="flex items-center gap-2 text-sm">
+            <input type="checkbox" name="is_active" value="1" {% if old('is_active', user.is_active) %}checked{% endif %}> Account active
+        </label>
+        <p class="help -mt-2">Deactivating logs the user out on their next request and blocks future logins.</p>
+    {% endif %}
+    <div>
+        <label class="label" for="password">{{ "New password (leave blank to keep)" if user else "Password" }}</label>
+        <input class="input" id="password" name="password" type="password" autocomplete="new-password" {% if not user %}required{% endif %}>
+        <p class="help">At least 12 characters, with upper and lower case letters and a number. Changing it logs the user out everywhere.</p>
+        {{ ui.field_error('password') }}
+    </div>
+    <div>
+        <label class="label" for="password_confirmation">Confirm password</label>
+        <input class="input" id="password_confirmation" name="password_confirmation" type="password" autocomplete="new-password">
+    </div>
+    <div class="flex items-center gap-3">
+        <button type="submit" class="btn btn-primary">Save user</button>
+        <a href="/admin/users" class="btn-link">Cancel</a>
+    </div>
+</form>
+{% endblock %}

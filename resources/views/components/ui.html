@@ -1,0 +1,28 @@
+{% macro flash() %}
+    {% if session("status") %}
+        <div role="status" class="mb-6 rounded-md border border-teal-200 bg-teal-50 px-4 py-3 text-sm text-teal-900">{{ session("status") }}</div>
+    {% endif %}
+{% endmacro %}
+
+{% macro field_error(name, form=none) %}
+    {% set message = error(name, form=form) if form else error(name) %}
+    {% if message %}<p class="error-text" id="{{ name|replace('.', '-') }}-error">{{ message }}</p>{% endif %}
+{% endmacro %}
+
+{% macro pagination(paginator) %}
+    {% if paginator.last_page > 1 %}
+        <nav class="mt-6 flex flex-wrap items-center gap-1 text-sm" aria-label="Pagination">
+            {% for link in paginator.links %}
+                {% if link.url %}
+                    <a href="{{ link.url }}" class="rounded px-3 py-1.5 {{ 'bg-teal-800 text-white' if link.active else 'text-stone-700 hover:bg-stone-100' }}" {% if link.active %}aria-current="page"{% endif %}>{{ link.label|safe }}</a>
+                {% else %}
+                    <span class="px-3 py-1.5 text-stone-400">{{ link.label|safe }}</span>
+                {% endif %}
+            {% endfor %}
+        </nav>
+    {% endif %}
+{% endmacro %}
+
+{% macro status_badge(status) %}
+    <span class="badge {{ 'badge-published' if status == 'published' else 'badge-draft' }}">{{ status|capitalize }}</span>
+{% endmacro %}

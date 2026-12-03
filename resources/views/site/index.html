@@ -1,0 +1,14 @@
+{% extends "layouts.site" %}
+{% import "components.ui" as ui %}
+{% block content %}
+<h1 class="mb-8 font-serif text-3xl font-semibold">Latest</h1>
+{% for card in entries.data %}
+    <article class="mb-6 border-b border-stone-200 pb-6">
+        <p class="mb-1 text-xs uppercase tracking-wide text-stone-500"><a href="{{ card.type_url }}" class="hover:underline">{{ card.type_name }}</a>{% if card.published_at %} · {{ card.published_at|date("%B %-d, %Y") }}{% endif %}</p>
+        <h2 class="font-serif text-2xl font-semibold"><a href="{{ card.url }}" class="hover:text-teal-800">{{ card.title }}</a></h2>
+    </article>
+{% else %}
+    <p class="text-stone-600">Nothing has been published yet.</p>
+{% endfor %}
+{{ ui.pagination(entries) }}
+{% endblock %}
