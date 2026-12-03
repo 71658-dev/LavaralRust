@@ -1,51 +1,103 @@
 {% extends "layouts.admin" %}
 {% set nav = "dashboard" %}
 {% import "components.ui" as ui %}
+{% import "components.icons" as icons %}
+{% macro stat(label, value) %}
+    <div class="flex flex-col gap-2.5 rounded-lg border border-border bg-surface p-5">
+        <span class="text-sm font-medium text-muted">{{ label }}</span>
+        <span class="font-display text-4xl font-semibold tracking-[-0.02em]">{{ value }}</span>
+    </div>
+{% endmacro %}
 {% block title %}Dashboard{% endblock %}
 {% block content %}
-<div class="mb-8 flex flex-wrap items-end justify-between gap-4">
+<div class="page-header">
     <div>
-        <h1 class="text-2xl font-semibold">Content</h1>
-        <p class="text-sm text-stone-600">{{ published }} published · {{ drafts }} drafts</p>
+        <h1 class="page-title">Welcome back, {{ auth_user.name }}</h1>
+        <p class="page-description">{{ published }} published · {{ drafts }} draft{{ "s" if drafts != 1 }}</p>
     </div>
-    {% if auth_user.role == "admin" %}<a href="/admin/content-types/create" class="btn">New content type</a>{% endif %}
+    <div class="flex flex-wrap gap-2.5">
+        {% if auth_user.role == "admin" %}<a href="/admin/content-types/create" class="btn">New content type</a>{% endif %}
+        {% if content_types|length == 1 %}
+            {% set only = content_types[0] %}
+            <a href="/admin/content-types/{{ only.id }}/entries/create" class="btn btn-primary">{{ icons.icon("plus", 16, 2.4) }}New {{ only.name|lower }}</a>
+        {% endif %}
+    </div>
 </div>
 
-<div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-    {% for ct in content_types %}
-        <div class="card flex flex-col">
-            <h2 class="text-lg font-semibold">{{ ct.name }}</h2>
-            <p class="mb-4 flex-1 text-sm text-stone-600">{{ ct.description or "" }}</p>
-            <p class="mb-4 text-xs text-stone-500">{{ ct.fields|length }} custom field{{ "s" if ct.fields|length != 1 }} · <code>/content/{{ ct.slug }}</code></p>
-            <div class="flex gap-2">
-                <a href="/admin/content-types/{{ ct.id }}/entries" class="btn">Entries</a>
-                <a href="/admin/content-types/{{ ct.id }}/entries/create" class="btn btn-primary">New entry</a>
+<div class="grid grid-cols-[repeat(auto-fit,minmax(180px,1fr))] gap-4">
+    {{ stat("Published", published) }}
+    {{ stat("Drafts", drafts) }}
+    {{ stat("Content types", content_types|length) }}
+    {% if users is not none %}{{ stat("Users", users) }}{% endif %}
+</div>
+
+<div class="grid grid-cols-[repeat(auto-fit,minmax(min(340px,100%),1fr))] gap-5">
+    <section id="content-types" aria-labelledby="content-types-heading" class="card flex scroll-mt-6 flex-col gap-[18px]">
+        <div class="flex items-center justify-between">
+            <h2 id="content-types-heading" class="font-display text-xl font-semibold">Content types</h2>
+            {% if auth_user.role == "admin" %}<a href="/admin/content-types" class="btn-link py-2.5">Manage</a>{% endif %}
+        </div>
+        {% for ct in content_types %}
+            <div class="flex flex-col gap-3 rounded-[12px] border border-border p-[18px]">
+                <div class="flex items-center gap-3">
+                    <span class="flex size-10 shrink-0 items-center justify-center rounded-md bg-accent-soft text-accent-on-soft">{{ icons.icon("file", 20) }}</span>
+                    <div class="flex min-w-0 flex-col gap-0.5">
+                        <span class="text-[17px] font-semibold">{{ ct.name }}</span>
+                        {% if ct.description %}<span class="text-sm text-muted">{{ ct.description }}</span>{% endif %}
+                    </div>
+                </div>
+                <div class="flex flex-wrap gap-2">
+                    <span class="code-chip text-xs">{{ ct.fields|length }} custom field{{ "s" if ct.fields|length != 1 }}</span>
+                    <span class="code-chip text-xs">/content/{{ ct.slug }}</span>
+                </div>
+                <div class="flex flex-wrap gap-2">
+                    <a href="/admin/content-types/{{ ct.id }}/entries" class="btn min-h-10 px-3.5 text-sm">Entries</a>
+                    <a href="/admin/content-types/{{ ct.id }}/entries/create" class="btn btn-dark min-h-10 px-3.5 text-sm">New entry</a>
+                </div>
             </div>
+        {% else %}
+            <p class="text-muted">There are no content types yet.{% if auth_user.role == "admin" %} <a href="/admin/content-types/create" class="btn-link">Create the first one.</a>{% endif %}</p>
+        {% endfor %}
+    </section>
+
+    <section aria-labelledby="recent-heading" class="card flex flex-col gap-2.5">
+        <h2 id="recent-heading" class="font-display text-xl font-semibold">Recent entries</h2>
+        <div class="flex flex-col">
+            {% for entry in recent_entries %}
+                <a href="{{ entry.url }}" class="flex items-center justify-between gap-3 border-divider-soft py-3.5 not-last:border-b hover:text-accent">
+                    <span class="flex min-w-0 flex-col gap-[3px]">
+                        <span class="font-semibold">{{ entry.title }}</span>
+                        <span class="text-[13px] text-muted">{{ entry.type_name }} · {{ entry.updated_at|date("%Y-%m-%d") }}</span>
+                    </span>
+                    {{ ui.status_badge(entry.status) }}
+                </a>
+            {% else %}
+                <p class="py-3.5 text-muted">No entries yet.</p>
+            {% endfor %}
         </div>
-    {% else %}
-        <div class="card sm:col-span-2 lg:col-span-3">
-            <p class="text-stone-600">There are no content types yet.{% if auth_user.role == "admin" %} <a href="/admin/content-types/create" class="btn-link">Create the first one.</a>{% endif %}</p>
-        </div>
-    {% endfor %}
+    </section>
 </div>
 
-<h2 class="mt-10 mb-3 text-lg font-semibold">{{ "Recent activity" if auth_user.role == "admin" else "Your recent activity" }}</h2>
-<div class="card overflow-x-auto p-0">
-    <table class="table">
-        <thead><tr><th>When</th><th>Action</th><th>User</th><th>Subject</th><th>IP</th></tr></thead>
-        <tbody>
-        {% for log in activity %}
-            <tr>
-                <td class="whitespace-nowrap text-stone-600">{{ log.created_at|date("%Y-%m-%d %H:%M") }}</td>
-                <td><code>{{ log.action }}</code>{% if log.detail %} <span class="text-stone-500">{{ log.detail }}</span>{% endif %}</td>
-                <td>{{ log.user_id if log.user_id else "—" }}</td>
-                <td>{% if log.subject_type %}{{ log.subject_type }} #{{ log.subject_id }}{% else %}—{% endif %}</td>
-                <td class="text-stone-500">{{ log.ip or "—" }}</td>
-            </tr>
-        {% else %}
-            <tr><td colspan="5" class="text-stone-500">No activity yet.</td></tr>
-        {% endfor %}
-        </tbody>
-    </table>
-</div>
+<section aria-labelledby="activity-heading" class="overflow-hidden rounded-lg border border-border bg-surface">
+    <h2 id="activity-heading" class="border-b border-border px-6 py-5 font-display text-xl font-semibold">{{ "Recent activity" if auth_user.role == "admin" else "Your recent activity" }}</h2>
+    <div class="table-scroll">
+        <table class="table min-w-[640px]">
+            <thead><tr><th>When</th><th>Action</th><th>User</th><th>Subject</th><th>IP</th></tr></thead>
+            <tbody>
+            {% for log in activity %}
+                <tr>
+                    <td class="whitespace-nowrap text-ink-2">{{ log.created_at|date("%Y-%m-%d %H:%M") }}</td>
+                    <td><code class="code-chip">{{ log.action }}</code>{% if log.detail %} <span class="text-muted">{{ log.detail }}</span>{% endif %}</td>
+                    <td>{{ log.user or "—" }}</td>
+                    <td class="text-ink-2">{{ log.subject or "—" }}</td>
+                    <td class="font-mono text-[13px] text-muted">{{ log.ip or "—" }}</td>
+                </tr>
+            {% else %}
+                <tr><td colspan="5" class="text-muted">No activity yet.</td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
 {% endblock %}
+

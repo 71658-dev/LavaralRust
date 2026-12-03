@@ -1,15 +1,40 @@
-use laravel::prelude::*;
-use laravel::view::View;
+use std::collections::HashMap;
 
-use crate::models::{AuditLog, ContentType, Entry, EntryStatus, User};
+use laravel::prelude::*;
+use laravel::time::Timestamp;
+use laravel::view::View;
+use serde::Serialize;
+
+use crate::models::{AuditLog, ContentType, Entry, EntryPolicy, EntryStatus, User};
+
+#[derive(Serialize)]
+struct RecentEntry {
+    title: String,
+    type_name: String,
+    status: EntryStatus,
+    updated_at: Timestamp,
+    url: String,
+}
+
+#[derive(Serialize)]
+struct ActivityRow {
+    created_at: Timestamp,
+    action: String,
+    detail: Option<String>,
+    user: Option<String>,
+    subject: Option<String>,
+    ip: Option<String>,
+}
 
 #[laravel::auth::page(home)]
 pub async fn show(Authenticated(user): Authenticated<User>) -> laravel::Result<View> {
     let content_types = ContentType::query().order_by(ContentType::name.asc()).get().await?;
     let published = Entry::query().filter(Entry::status.eq(EntryStatus::Published)).count().await?;
     let drafts = Entry::query().filter(Entry::status.eq(EntryStatus::Draft)).count().await?;
+    let users = if user.is_admin() { Some(User::query().count().await?) } else { None };
+    let recent_entries = recent_entries(&user).await?;
 
-    let activity = if user.is_admin() {
+    let logs = if user.is_admin() {
         AuditLog::query().order_by(AuditLog::id.desc()).limit(15).get().await?
     } else {
         AuditLog::query()
@@ -19,6 +44,58 @@ pub async fn show(Authenticated(user): Authenticated<User>) -> laravel::Result<V
             .get()
             .await?
     };
+    let activity = activity_rows(logs).await?;
 
-    Ok(view("admin.dashboard", data! { content_types, published, drafts, activity }))
+    Ok(view(
+        "admin.dashboard",
+        data! { content_types, published, drafts, users, recent_entries, activity },
+    ))
+}
+
+async fn recent_entries(user: &User) -> laravel::Result<Vec<RecentEntry>> {
+    let entries = Entry::query()
+        .with(Entry::content_type)
+        .order_by(Entry::updated_at.desc())
+        .order_by(Entry::id.desc())
+        .limit(5)
+        .get()
+        .await?;
+
+    let mut rows = Vec::new();
+    for entry in &entries {
+        let type_id = entry.content_type_id;
+        let url = if user.can(EntryPolicy::update, entry).await? {
+            format!("/admin/content-types/{type_id}/entries/{}/edit", entry.id)
+        } else {
+            format!("/admin/content-types/{type_id}/entries")
+        };
+
+        rows.push(RecentEntry {
+            title: entry.title.clone(),
+            type_name: entry.content_type.name.clone(),
+            status: entry.status,
+            updated_at: entry.updated_at,
+            url,
+        });
+    }
+
+    Ok(rows)
+}
+
+async fn activity_rows(logs: Vec<AuditLog>) -> laravel::Result<Vec<ActivityRow>> {
+    let user_ids: Vec<i64> = logs.iter().filter_map(|log| log.user_id).collect();
+    let names: HashMap<i64, String> =
+        User::query().filter(User::id.is_in(&user_ids)).get().await?.into_iter().map(|u| (u.id, u.name)).collect();
+
+    Ok(logs
+        .into_iter()
+        .map(|log| ActivityRow {
+            created_at: log.created_at,
+            user: log.user_id.map(|id| names.get(&id).cloned().unwrap_or_else(|| format!("user #{id}"))),
+            subject: log.subject_type.map(|kind| format!("{kind} #{}", log.subject_id.unwrap_or_default())),
+            action: log.action,
+            detail: log.detail,
+            ip: log.ip,
+        })
+        .collect())
 }

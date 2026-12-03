@@ -90,3 +90,22 @@ async fn the_admin_sidebar_marks_the_current_section_and_hides_admin_links(app: 
     app.get("/admin/media").acting_as(&author).await.assert_ok().assert_dont_see_html(r#"href="/admin/users""#);
     Ok(())
 }
+
+#[laravel::test]
+async fn the_dashboard_links_recent_entries_only_to_editors_who_may_edit_them(app: Application) -> laravel::Result<()> {
+    let admin = User::factory().admin().create().await?;
+    let author = User::factory().create().await?;
+    let content_type = ContentType::factory().create().await?;
+    let entry = create!(Entry::factory() { content_type: &content_type, author_id: Some(admin.id) }).await?;
+    let edit_url = format!("/admin/content-types/{}/entries/{}/edit", content_type.id, entry.id);
+
+    app.get("/admin").acting_as(&admin).await.assert_ok().assert_see(&entry.title).assert_see(&edit_url).assert_see("Users");
+    app.get("/admin")
+        .acting_as(&author)
+        .await
+        .assert_ok()
+        .assert_see(&entry.title)
+        .assert_dont_see(&edit_url)
+        .assert_dont_see_html(r#"<span class="text-sm font-medium text-muted">Users</span>"#);
+    Ok(())
+}
