@@ -35,6 +35,20 @@ pub async fn validate(defs: &[FieldDef], input: &FieldInput) -> laravel::Result<
     Ok(if errors.is_empty() { Ok(Value::Object(data)) } else { Err(errors) })
 }
 
+/// Copies over the stored values of fields the content type no longer has. Removing a field only hides it,
+/// so adding it back brings its values back...
+pub fn keep_hidden_values(stored: &Value, defs: &[FieldDef], data: &mut Value) {
+    let (Some(stored), Some(data)) = (stored.as_object(), data.as_object_mut()) else {
+        return;
+    };
+
+    for (key, value) in stored {
+        if !defs.iter().any(|def| def.key == *key) {
+            data.insert(key.clone(), value.clone());
+        }
+    }
+}
+
 /// Parses one raw value. `Ok(None)` means the field was left empty...
 async fn parse(def: &FieldDef, raw: Option<&str>) -> laravel::Result<Result<Option<Value>, String>> {
     if def.kind == FieldKind::Boolean {
@@ -131,7 +145,7 @@ async fn media(raw: &str, label: &str) -> laravel::Result<Result<Option<Value>, 
         return Ok(Err(format!("The selected {label} is invalid.")));
     };
 
-    Ok(if Media::find(id).await?.is_some() {
+    Ok(if Media::find(id).await?.is_some_and(|media| media.is_image()) {
         Ok(Some(Value::from(id)))
     } else {
         Err(format!("The selected {label} is invalid."))

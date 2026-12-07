@@ -2,15 +2,15 @@
 {% import "components.icons" as icons %}
 {% set active = nav if nav is defined else "" %}
 {% macro nav_link(href, label, icon, current) %}
-    <a href="{{ href }}" class="admin-nav-link" {% if current %}aria-current="page"{% endif %}>{{ icons.icon(icon) }}{{ label }}</a>
+    <a href="{{ href }}" class="admin-nav-link" {% if current %}aria-current="page"{% endif %}>{{ icons.icon(icon) }}{{ __(label) }}</a>
 {% endmacro %}
 <!DOCTYPE html>
-<html lang="en">
+<html lang="{{ locale }}">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="robots" content="noindex">
-    <title>{% block title %}Admin{% endblock %} · {{ app_name }}</title>
+    <title>{% block title %}{{ __("Admin") }}{% endblock %} · {{ app_name }}</title>
     {{ vite("resources/css/app.css") }}
     {{ vite("resources/js/admin.js") }}
 </head>
@@ -22,7 +22,7 @@
             <span class="font-display text-lg font-bold">{{ app_name }}</span>
         </a>
 
-        <nav aria-label="Admin" class="flex flex-col gap-0.5">
+        <nav aria-label="{{ __('Admin') }}" class="flex flex-col gap-0.5">
             {{ nav_link("/admin", "Dashboard", "dashboard", active == "dashboard") }}
             {{ nav_link("/admin#content-types", "Content", "content", active == "content") }}
             {{ nav_link("/admin/media", "Media", "media", active == "media") }}
@@ -33,16 +33,17 @@
         </nav>
 
         <div class="mt-auto flex flex-col gap-2 border-t border-(--sidebar-divider) pt-4">
-            {{ nav_link("/", "View site", "external", false) }}
+            <div class="px-1.5">{{ ui.locale_switcher(locales, locale, tone="dark") }}</div>
+            {{ nav_link(locale_url("/"), "View site", "external", false) }}
             <div class="flex items-center gap-2.5 px-2.5 py-2">
                 <span class="flex size-[34px] shrink-0 items-center justify-center rounded-full bg-accent-on-dark text-sm font-semibold text-ink" aria-hidden="true">{{ auth_user.name|first|upper }}</span>
                 <a href="/admin/account" class="flex min-w-0 flex-1 flex-col leading-snug" {% if active == "account" %}aria-current="page"{% endif %}>
                     <span class="truncate text-sm font-semibold text-white">{{ auth_user.name }}</span>
-                    <span class="text-xs text-(--sidebar-muted)">{{ auth_user.role }}</span>
+                    <span class="text-xs text-(--sidebar-muted)">{{ __("role." ~ auth_user.role) }}</span>
                 </a>
                 <form method="POST" action="/logout">
                     {{ csrf_field() }}
-                    <button type="submit" class="btn-icon hover:bg-(--sidebar-active-bg) hover:text-white" aria-label="Log out" title="Log out">{{ icons.icon("logout") }}</button>
+                    <button type="submit" class="btn-icon hover:bg-(--sidebar-active-bg) hover:text-white" aria-label="{{ __('Log out') }}" title="{{ __('Log out') }}">{{ icons.icon("logout") }}</button>
                 </form>
             </div>
         </div>

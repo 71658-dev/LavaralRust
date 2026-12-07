@@ -2,7 +2,7 @@
 {% set nav = "content-types" %}
 {% import "components.ui" as ui %}
 {% from "components.field_row" import field_row %}
-{% block title %}{{ content_type.name if content_type else "New content type" }}{% endblock %}
+{% block title %}{{ content_type.name if content_type else __("New content type") }}{% endblock %}
 
 
 
@@ -10,8 +10,8 @@
 {% set saved_keys = rows|map(attribute="key")|list %}
 {% set display_rows = old("fields", rows) %}
 <div class="mb-6 flex items-center justify-between">
-    <h1 class="text-2xl font-semibold">{{ "Edit “" ~ content_type.name ~ "”" if content_type else "New content type" }}</h1>
-    {% if content_type %}<a href="/admin/content-types/{{ content_type.id }}/entries" class="btn">View entries</a>{% endif %}
+    <h1 class="text-2xl font-semibold">{{ __("Edit “:name”", name=content_type.name) if content_type else __("New content type") }}</h1>
+    {% if content_type %}<a href="/admin/content-types/{{ content_type.id }}/entries" class="btn">{{ __("View entries") }}</a>{% endif %}
 </div>
 
 <form method="POST" action="{{ '/admin/content-types/' ~ content_type.id if content_type else '/admin/content-types' }}" class="space-y-6">
@@ -20,18 +20,18 @@
 
     <section class="card grid gap-4 md:grid-cols-2">
         <div>
-            <label class="label" for="name">Name</label>
-            <input class="input" id="name" name="name" value="{{ old('name', content_type.name if content_type else '') }}" required maxlength="100" placeholder="e.g. Product">
+            <label class="label" for="name">{{ __("Name") }}</label>
+            <input class="input" id="name" name="name" value="{{ old('name', content_type.name if content_type else '') }}" required maxlength="100" placeholder="{{ __('e.g. Product') }}">
             {{ ui.field_error('name') }}
         </div>
         <div>
-            <label class="label" for="slug">URL slug</label>
-            <input class="input font-mono" id="slug" name="slug" value="{{ old('slug', content_type.slug if content_type else '') }}" required maxlength="100" pattern="[a-z0-9]+(-[a-z0-9]+)*" placeholder="e.g. products">
-            <p class="help">Published entries appear at <code>/content/&lt;slug&gt;/&lt;entry-slug&gt;</code>.</p>
+            <label class="label" for="slug">{{ __("URL slug") }}</label>
+            <input class="input font-mono" id="slug" name="slug" value="{{ old('slug', content_type.slug if content_type else '') }}" required maxlength="100" pattern="[a-z0-9]+(-[a-z0-9]+)*" placeholder="{{ __('e.g. products') }}">
+            <p class="help">{{ __("Published entries appear at") }} <code>/content/&lt;slug&gt;/&lt;entry-slug&gt;</code></p>
             {{ ui.field_error('slug') }}
         </div>
         <div class="md:col-span-2">
-            <label class="label" for="description">Description</label>
+            <label class="label" for="description">{{ __("Description") }}</label>
             <textarea class="input" id="description" name="description" rows="2" maxlength="2000">{{ old('description', content_type.description if content_type and content_type.description else '') }}</textarea>
             {{ ui.field_error('description') }}
         </div>
@@ -40,10 +40,10 @@
     <section class="card" data-field-editor>
         <div class="mb-4 flex items-center justify-between">
             <div>
-                <h2 class="text-lg font-semibold">Fields</h2>
-                <p class="text-sm text-stone-600">Every entry also has a title and a slug. Add the custom fields this type needs. Removing a field hides it; stored values are kept.</p>
+                <h2 class="text-lg font-semibold">{{ __("Fields") }}</h2>
+                <p class="text-sm text-stone-600">{{ __("Every entry also has a title and a slug. Add the custom fields this type needs. Removing a field hides it; stored values are kept.") }}</p>
             </div>
-            <button type="button" class="btn" data-action="add">Add field</button>
+            <button type="button" class="btn" data-action="add">{{ __("Add field") }}</button>
         </div>
         <div class="space-y-3" data-field-rows>
             {% for row in display_rows %}{{ field_row(loop.index0, row, kinds, others, saved_keys) }}{% endfor %}
@@ -52,16 +52,16 @@
     </section>
 
     <div class="flex items-center gap-3">
-        <button type="submit" class="btn btn-primary">Save content type</button>
-        <a href="/admin/content-types" class="btn-link">Cancel</a>
+        <button type="submit" class="btn btn-primary">{{ __("Save content type") }}</button>
+        <a href="/admin/content-types" class="btn-link">{{ __("Cancel") }}</a>
     </div>
 </form>
 
 {% if content_type %}
-<form method="POST" action="/admin/content-types/{{ content_type.id }}" class="mt-10 border-t border-stone-300 pt-6" data-confirm="Delete this content type and ALL of its entries? This cannot be undone.">
+<form method="POST" action="/admin/content-types/{{ content_type.id }}" class="mt-10 border-t border-stone-300 pt-6" data-confirm="{{ __('Delete this content type and ALL of its entries? This cannot be undone.') }}">
     {{ csrf_field() }}
     <input type="hidden" name="_method" value="DELETE">
-    <button type="submit" class="btn btn-danger">Delete content type</button>
+    <button type="submit" class="btn btn-danger">{{ __("Delete content type") }}</button>
 </form>
 {% endif %}
 {% endblock %}

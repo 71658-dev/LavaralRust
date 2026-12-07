@@ -1,3 +1,4 @@
+use laravel::db;
 use laravel::hash::Password;
 use laravel::model::{create, update};
 use laravel::prelude::*;
@@ -72,17 +73,28 @@ pub async fn update(
         invalid!(role => "You can't remove your own admin role or deactivate yourself.");
     }
 
-    update!(user {
-        name: &form.name,
-        email: &form.email,
-        role: form.role,
-        is_active: form.is_active,
+    // Your account changes a password through `Auth`, which keeps the current session signed in. Saved here, a
+    // new password would log the admin out of the session they're using...
+    if user.id == admin.id && form.password.is_some() {
+        invalid!(password => "Change your own password on your account page.");
+    }
+
+    db::transaction(async |_| {
+        update!(user {
+            name: &form.name,
+            email: &form.email,
+            role: form.role,
+            is_active: form.is_active,
+        })
+        .await?;
+
+        if let Some(password) = &form.password {
+            update!(user { password }).await?;
+        }
+
+        Ok(())
     })
     .await?;
-
-    if let Some(password) = &form.password {
-        update!(user { password }).await?;
-    }
 
     AuditLog::record(Some(admin.id), "user.updated", Some(("user", user.id)), None, None).await?;
 

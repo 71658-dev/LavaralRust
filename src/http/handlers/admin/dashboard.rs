@@ -6,12 +6,14 @@ use laravel::view::View;
 use serde::Serialize;
 
 use crate::models::{AuditLog, ContentType, Entry, EntryPolicy, EntryStatus, User};
+use crate::support::i18n::Locale;
 
 #[derive(Serialize)]
 struct RecentEntry {
     title: String,
     type_name: String,
     status: EntryStatus,
+    locale: Locale,
     updated_at: Timestamp,
     url: String,
 }
@@ -64,7 +66,7 @@ async fn recent_entries(user: &User) -> laravel::Result<Vec<RecentEntry>> {
     let mut rows = Vec::new();
     for entry in &entries {
         let type_id = entry.content_type_id;
-        let url = if user.can(EntryPolicy::update, entry).await? {
+        let url = if user.can(EntryPolicy::view, entry).await? {
             format!("/admin/content-types/{type_id}/entries/{}/edit", entry.id)
         } else {
             format!("/admin/content-types/{type_id}/entries")
@@ -74,6 +76,7 @@ async fn recent_entries(user: &User) -> laravel::Result<Vec<RecentEntry>> {
             title: entry.title.clone(),
             type_name: entry.content_type.name.clone(),
             status: entry.status,
+            locale: entry.locale,
             updated_at: entry.updated_at,
             url,
         });

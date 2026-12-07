@@ -1,0 +1,41 @@
+/* Generated from design/tokens.css by vite/design-tokens.ts. Edit the design file, not this one. */
+
+@theme {
+    --color-bg: #F7F5F1;
+    --color-surface: #FFFFFF;
+    --color-surface-sunken: #FAF8F5;
+    --color-chip: #EFEAE2;
+    --color-ink: #1B1915;
+    --color-ink-2: #4A453E;
+    --color-muted: #6B655C;
+    --color-border: #E4DFD6;
+    --color-border-strong: #CFC7BA;
+    --color-divider-soft: #EFEAE2;
+    --color-accent: #B3401C;
+    --color-accent-hover: #8A2F12;
+    --color-accent-soft: #F6E3DA;
+    --color-accent-on-soft: #8A2F12;
+    --color-accent-on-dark: #F0A07E;
+    --color-success-bg: #E3F0E6;
+    --color-success-fg: #1E5B30;
+    --font-display: 'Space Grotesk Variable', 'Space Grotesk', system-ui, sans-serif;
+    --font-body: 'Inter Variable', 'Inter', system-ui, sans-serif;
+    --font-mono: 'JetBrains Mono Variable', 'JetBrains Mono', ui-monospace, monospace;
+    --font-reading: 'Newsreader Variable', 'Newsreader', Georgia, serif;
+    --radius-sm: 6px;
+    --radius-md: 10px;
+    --radius-lg: 14px;
+    --radius-xl: 16px;
+    --radius-pill: 999px;
+}
+
+:root {
+    --sidebar-bg: #1B1915;
+    --sidebar-fg: #D9D3C9;
+    --sidebar-active-bg: #2E2A24;
+    --sidebar-divider: #36312A;
+    --sidebar-muted: #A39C90;
+    --control-h: 44px;
+    --content-max: 1200px;
+    --sidebar-w: 248px;
+}

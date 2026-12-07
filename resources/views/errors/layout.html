@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="{{ locale if locale is defined else 'en' }}">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -10,9 +10,9 @@
 <body class="flex min-h-screen items-center justify-center bg-stone-100 px-6 font-sans text-stone-900 antialiased">
     <main class="max-w-md text-center">
         <p class="font-serif text-6xl font-semibold text-stone-300">{{ status }}</p>
-        <h1 class="mt-4 text-xl font-semibold">{% block heading %}Something went wrong{% endblock %}</h1>
-        <p class="mt-2 text-stone-600">{% block body %}{{ message|default("") }}{% endblock %}</p>
-        <p class="mt-8"><a href="/" class="btn-link">Go to the home page</a></p>
+        <h1 class="mt-4 text-xl font-semibold">{% block heading %}{{ __("Something went wrong") }}{% endblock %}</h1>
+        <p class="mt-2 text-stone-600">{% block body %}{{ __(message) if message is defined and message else "" }}{% endblock %}</p>
+        <p class="mt-8"><a href="/" class="btn-link">{{ __("Go to the home page") }}</a></p>
     </main>
 </body>
 </html>

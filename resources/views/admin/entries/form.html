@@ -1,98 +1,139 @@
 {% extends "layouts.admin" %}
 {% set nav = "content" %}
 {% import "components.ui" as ui %}
-{% block title %}{{ entry.title if entry else "New " ~ content_type.name|lower }}{% endblock %}
+{% block title %}{{ entry.title if entry else __("New :type", type=content_type.name|lower) }}{% endblock %}
 {% block content %}
 {% set base = "/admin/content-types/" ~ content_type.id ~ "/entries" %}
 <div class="mb-6 flex flex-wrap items-center justify-between gap-4">
     <div>
-        <p class="text-sm text-stone-500"><a href="/admin" class="hover:underline">Content</a> / <a href="{{ base }}" class="hover:underline">{{ content_type.name }}</a> /</p>
-        <h1 class="text-2xl font-semibold">{{ entry.title if entry else "New " ~ content_type.name|lower }}</h1>
+        <p class="text-sm text-stone-500"><a href="/admin" class="hover:underline">{{ __("Content") }}</a> / <a href="{{ base }}" class="hover:underline">{{ content_type.name }}</a> /</p>
+        <h1 class="text-2xl font-semibold">{{ entry.title if entry else (__("Translate “:title”", title=source.title) if source else __("New :type", type=content_type.name|lower)) }}</h1>
     </div>
-    {% if entry and entry.status == "published" %}<a href="/content/{{ content_type.slug }}/{{ entry.slug }}" class="btn">View on site</a>{% endif %}
+    {% if entry and entry.status == "published" %}<a href="{{ locale_url('/content/' ~ content_type.slug ~ '/' ~ entry.slug, entry.locale) }}" class="btn">{{ __("View on site") }}</a>{% endif %}
 </div>
 
 <form method="POST" action="{{ base ~ '/' ~ entry.id if entry else base }}" class="grid gap-6 lg:grid-cols-3">
     {{ csrf_field() }}
     {% if entry %}<input type="hidden" name="_method" value="PUT">{% endif %}
+    {% if source %}<input type="hidden" name="translation_of" value="{{ source.id }}">{% endif %}
 
-    <section class="card space-y-5 lg:col-span-2">
-        <div>
-            <label class="label" for="title">Title</label>
-            <input class="input text-base" id="title" name="title" value="{{ old('title', entry.title if entry else '') }}" required maxlength="255">
-            {{ ui.field_error('title') }}
-        </div>
-
-        {% for f in fields %}
-            {% set name = "fields[" ~ f.key ~ "]" %}
-            {% set id = "field-" ~ f.key %}
-            {% set value = old("fields." ~ f.key, values[f.key]) %}
-            {% set value = "" if value is none else value %}
-            {% set has_error = error("fields." ~ f.key) %}
+    <section class="card lg:col-span-2">
+        <fieldset class="min-w-0 space-y-5" {% if not can_edit %}disabled{% endif %}>
             <div>
-                {% if f.kind == "boolean" %}
-                    <label class="flex items-center gap-2 text-sm font-medium">
-                        <input type="checkbox" id="{{ id }}" name="{{ name }}" value="1" {% if value %}checked{% endif %}> {{ f.label }}
-                    </label>
-                {% else %}
-                    <label class="label" for="{{ id }}">{{ f.label }}{% if f.required %} <span class="text-red-700" aria-hidden="true">*</span>{% endif %}</label>
-                    {% if f.kind in ["textarea", "rich_text"] %}
-                        <textarea class="input {{ 'font-mono' if f.kind == 'rich_text' }} {{ 'input-error' if has_error }}" id="{{ id }}" name="{{ name }}" rows="{{ 14 if f.kind == 'rich_text' else 4 }}" {% if f.max_length %}maxlength="{{ f.max_length }}"{% endif %}>{{ value }}</textarea>
-                        {% if f.kind == "rich_text" %}<p class="help">Markdown. HTML is sanitized when the page is shown.</p>{% endif %}
-                    {% elif f.kind in ["select", "media", "relation"] %}
-                        <select class="input {{ 'input-error' if has_error }}" id="{{ id }}" name="{{ name }}">
-                            <option value="">—</option>
-                            {% if f.kind == "select" %}
-                                {% for option in f.options %}<option value="{{ option }}" {% if option == value|string %}selected{% endif %}>{{ option }}</option>{% endfor %}
-                            {% else %}
-                                {% for c in choices[f.key] %}<option value="{{ c.id }}" {% if c.id|string == value|string %}selected{% endif %}>{{ c.label }}</option>{% endfor %}
-                            {% endif %}
-                        </select>
-                        {% if f.kind == "media" %}<p class="help"><a href="/admin/media" class="btn-link">Upload images in the media library</a></p>{% endif %}
-                    {% else %}
-                        {% set types = {"number": "number", "date": "date", "datetime": "datetime-local", "email": "email", "url": "url"} %}
-                        <input class="input {{ 'input-error' if has_error }}" id="{{ id }}" name="{{ name }}" type="{{ types[f.kind] if f.kind in types else 'text' }}" value="{{ value }}" {% if f.kind == "number" %}step="any"{% endif %} {% if f.max_length %}maxlength="{{ f.max_length }}"{% endif %}>
-                    {% endif %}
-                {% endif %}
-                {% if f.help %}<p class="help">{{ f.help }}</p>{% endif %}
-                {{ ui.field_error("fields." ~ f.key) }}
+                <label class="label" for="title">{{ __("Title") }}</label>
+                <input class="input text-base" id="title" name="title" value="{{ old('title', entry.title if entry else (source.title if source else '')) }}" required maxlength="255">
+                {{ ui.field_error('title') }}
             </div>
-        {% else %}
-            <p class="text-sm text-stone-500">This content type has no custom fields yet.</p>
-        {% endfor %}
+
+            {% for f in fields %}
+                {% set name = "fields[" ~ f.key ~ "]" %}
+                {% set id = "field-" ~ f.key %}
+                {% set value = old("fields." ~ f.key, values[f.key]) %}
+                {% set value = "" if value is none else value %}
+                {% set has_error = error("fields." ~ f.key) %}
+                <div>
+                    {% if f.kind == "boolean" %}
+                        <label class="flex items-center gap-2 text-sm font-medium">
+                            <input type="checkbox" id="{{ id }}" name="{{ name }}" value="1" {% if value %}checked{% endif %}> {{ f.label }}
+                        </label>
+                    {% else %}
+                        <label class="label" for="{{ id }}">{{ f.label }}{% if f.required %} <span class="text-red-700" aria-hidden="true">*</span>{% endif %}</label>
+                        {% if f.kind in ["textarea", "rich_text"] %}
+                            <textarea class="input {{ 'font-mono' if f.kind == 'rich_text' }} {{ 'input-error' if has_error }}" id="{{ id }}" name="{{ name }}" rows="{{ 14 if f.kind == 'rich_text' else 4 }}" {% if f.max_length %}maxlength="{{ f.max_length }}"{% endif %}>{{ value }}</textarea>
+                            {% if f.kind == "rich_text" %}<p class="help">{{ __("Markdown. HTML is sanitized when the page is shown.") }}</p>{% endif %}
+                        {% elif f.kind in ["select", "media", "relation"] %}
+                            <select class="input {{ 'input-error' if has_error }}" id="{{ id }}" name="{{ name }}">
+                                <option value="">—</option>
+                                {% if f.kind == "select" %}
+                                    {% for option in f.options %}<option value="{{ option }}" {% if option == value|string %}selected{% endif %}>{{ option }}</option>{% endfor %}
+                                {% else %}
+                                    {% for c in choices[f.key] %}<option value="{{ c.id }}" {% if c.id|string == value|string %}selected{% endif %}>{{ c.label }}</option>{% endfor %}
+                                {% endif %}
+                            </select>
+                            {% if f.kind == "media" %}<p class="help"><a href="/admin/media" class="btn-link">{{ __("Upload images in the media library") }}</a></p>{% endif %}
+                        {% else %}
+                            {% set types = {"number": "number", "date": "date", "datetime": "datetime-local", "email": "email", "url": "url"} %}
+                            <input class="input {{ 'input-error' if has_error }}" id="{{ id }}" name="{{ name }}" type="{{ types[f.kind] if f.kind in types else 'text' }}" value="{{ value }}" {% if f.kind == "number" %}step="any"{% endif %} {% if f.max_length %}maxlength="{{ f.max_length }}"{% endif %}>
+                        {% endif %}
+                    {% endif %}
+                    {% if f.help %}<p class="help">{{ f.help }}</p>{% endif %}
+                    {{ ui.field_error("fields." ~ f.key) }}
+                </div>
+            {% else %}
+                <p class="text-sm text-stone-500">{{ __("This content type has no custom fields yet.") }}</p>
+            {% endfor %}
+        </fieldset>
     </section>
 
     <aside class="space-y-6">
-        <section class="card space-y-4">
-            <div>
-                <label class="label" for="slug">Slug</label>
-                <input class="input font-mono" id="slug" name="slug" value="{{ old('slug', entry.slug if entry else '') }}" required maxlength="200" pattern="[a-z0-9]+(-[a-z0-9]+)*" placeholder="my-entry">
-                <p class="help">Lowercase letters, numbers and dashes.</p>
-                {{ ui.field_error('slug') }}
-            </div>
-            <div>
-                <label class="label" for="status">Status</label>
-                {% set status = old('status', entry.status if entry else 'draft') %}
-                <select class="input" id="status" name="status">
-                    <option value="draft" {% if status == "draft" %}selected{% endif %}>Draft</option>
-                    <option value="published" {% if status == "published" %}selected{% endif %} {% if not can_publish %}disabled{% endif %}>Published</option>
-                </select>
-                {% if not can_publish %}<p class="help">Authors save drafts; an editor publishes them.</p>{% endif %}
-                {{ ui.field_error('status') }}
-            </div>
-            <button type="submit" class="btn btn-primary w-full">Save</button>
+        <section class="card">
+            <fieldset class="min-w-0 space-y-4" {% if not can_edit %}disabled{% endif %}>
+                <div>
+                    <label class="label" for="locale">{{ __("Language") }}</label>
+                    {% if entry or source %}
+                        {% for option in locales if option.code == entry_locale %}<p id="locale" class="input flex items-center bg-surface-sunken" lang="{{ option.code }}">{{ option.label }}</p>{% endfor %}
+                        {% if source %}<input type="hidden" name="locale" value="{{ entry_locale }}">{% endif %}
+                    {% else %}
+                        {% set chosen = old('locale', entry_locale) %}
+                        <select class="input" id="locale" name="locale">
+                            {% for option in locales %}<option value="{{ option.code }}" lang="{{ option.code }}" {% if option.code == chosen %}selected{% endif %}>{{ option.label }}</option>{% endfor %}
+                        </select>
+                    {% endif %}
+                    {{ ui.field_error('locale') }}
+                </div>
+                <div>
+                    <label class="label" for="slug">{{ __("Slug") }}</label>
+                    <input class="input font-mono" id="slug" name="slug" value="{{ old('slug', entry.slug if entry else (source.slug if source else '')) }}" required maxlength="200" pattern="[a-z0-9]+(-[a-z0-9]+)*" placeholder="my-entry">
+                    <p class="help">{{ __("Lowercase letters, numbers and dashes.") }}</p>
+                    {{ ui.field_error('slug') }}
+                </div>
+                <div>
+                    <label class="label" for="status">{{ __("Status") }}</label>
+                    {% set status = old('status', entry.status if entry else 'draft') %}
+                    <select class="input" id="status" name="status">
+                        <option value="draft" {% if status == "draft" %}selected{% endif %}>{{ __("Draft") }}</option>
+                        <option value="published" {% if status == "published" %}selected{% endif %} {% if not can_publish %}disabled{% endif %}>{{ __("Published") }}</option>
+                    </select>
+                    {% if not can_publish %}<p class="help">{{ __("Authors save drafts; an editor publishes them.") }}</p>{% endif %}
+                    {{ ui.field_error('status') }}
+                </div>
+                {% if can_edit %}
+                    <button type="submit" class="btn btn-primary w-full">{{ __("Save") }}</button>
+                {% else %}
+                    <p class="text-sm text-muted">{{ __("This entry is published, so only an editor can change it.") }}</p>
+                {% endif %}
+            </fieldset>
         </section>
+        {% if translations %}
+            <section class="card space-y-3" aria-labelledby="translations-heading">
+                <h2 id="translations-heading" class="font-display text-lg font-semibold">{{ __("Translations") }}</h2>
+                <ul class="space-y-2">
+                    {% for t in translations %}
+                        <li class="flex min-h-(--control-h) items-center justify-between gap-3">
+                            <span lang="{{ t.code }}" class="font-medium">{{ t.label }}</span>
+                            {% if t.current %}
+                                <span class="flex items-center gap-2 text-sm text-muted">{{ ui.status_badge(t.status) }} {{ __("This version") }}</span>
+                            {% elif t.status %}
+                                <span class="flex items-center gap-2">{{ ui.status_badge(t.status) }}{% if t.url %}<a href="{{ t.url }}" class="btn-link">{{ __("Edit") }}</a>{% endif %}</span>
+                            {% else %}
+                                <a href="{{ t.url }}" class="btn min-h-10 text-sm">{{ __("Add translation") }}</a>
+                            {% endif %}
+                        </li>
+                    {% endfor %}
+                </ul>
+            </section>
+        {% endif %}
         {% if entry %}
-            <p class="text-xs text-stone-500">Created {{ entry.created_at|date("%Y-%m-%d %H:%M") }} · updated {{ entry.updated_at|date("%Y-%m-%d %H:%M") }}</p>
+            <p class="text-xs text-stone-500">{{ __("Created :created · updated :updated", created=entry.created_at|date("%Y-%m-%d %H:%M"), updated=entry.updated_at|date("%Y-%m-%d %H:%M")) }}</p>
         {% endif %}
     </aside>
 </form>
 
 {% if entry and can_delete %}
-<form method="POST" action="{{ base }}/{{ entry.id }}" class="mt-10 border-t border-stone-300 pt-6" data-confirm="Delete this entry? This cannot be undone.">
+<form method="POST" action="{{ base }}/{{ entry.id }}" class="mt-10 border-t border-stone-300 pt-6" data-confirm="{{ __('Delete this entry? This cannot be undone.') }}">
     {{ csrf_field() }}
     <input type="hidden" name="_method" value="DELETE">
-    <button type="submit" class="btn btn-danger">Delete entry</button>
+    <button type="submit" class="btn btn-danger">{{ __("Delete entry") }}</button>
 </form>
 {% endif %}
 {% endblock %}

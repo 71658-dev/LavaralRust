@@ -20,6 +20,31 @@ impl Media {
     pub async fn url(&self) -> laravel::Result<String> {
         laravel::storage::disk("public")?.url(&self.path).await
     }
+
+    pub fn is_image(&self) -> bool {
+        self.mime.starts_with("image/")
+    }
+
+    /// A broad family of the file's type, for picking the icon that stands in for a preview.
+    pub fn kind(&self) -> &'static str {
+        let mime = self.mime.as_str();
+
+        match mime {
+            _ if mime.starts_with("image/") => "image",
+            _ if mime.starts_with("audio/") => "audio",
+            _ if mime.starts_with("video/") => "video",
+            "application/pdf" => "pdf",
+            _ if mime.contains("spreadsheet") || mime.contains("excel") => "spreadsheet",
+            _ if mime.contains("presentation") || mime.contains("powerpoint") => "presentation",
+            _ if mime.contains("word") || mime.contains("opendocument.text") || mime.contains("rtf") || mime.contains("epub") => {
+                "document"
+            }
+            _ if mime.contains("zip") || mime.contains("compressed") || mime.contains("tar") || mime.contains("rar") => {
+                "archive"
+            }
+            _ => "file",
+        }
+    }
 }
 
 pub struct MediaPolicy;

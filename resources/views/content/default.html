@@ -1,34 +1,97 @@
 {% extends "layouts.site" %}
+{% import "components.ui" as ui %}
+{% import "components.icons" as icons %}
 {% block title %}{{ entry.title }} · {{ app_name }}{% endblock %}
 {% block content %}
-<article>
-    <p class="mb-2 text-xs uppercase tracking-wide text-stone-500">
-        <a href="/content/{{ content_type.slug }}" class="hover:underline">{{ content_type.name }}</a>
-        {% if entry.published_at %} · {{ entry.published_at|date("%B %-d, %Y") }}{% endif %}
-    </p>
-    <h1 class="mb-8 font-serif text-4xl font-semibold leading-tight">{{ entry.title }}</h1>
+{% set placed = ["summary", "cover", "published_on", "category"] %}
+{% set summary = fields|selectattr("key", "eq", "summary")|first %}
+{% set cover = fields|selectattr("key", "eq", "cover")|selectattr("kind", "eq", "media")|first %}
+{% set published_on = fields|selectattr("key", "eq", "published_on")|first %}
+{% set category = fields|selectattr("key", "eq", "category")|first %}
+{% set day = published_on.text if published_on else entry.published_at %}
+{% set type_name = __(content_type.name) %}
 
-    {% for field in fields %}
-        <section class="mb-6">
-            {% if field.kind == "rich_text" %}
-                <div class="prose-cms">{{ field.html|safe }}</div>
-            {% elif field.kind == "media" %}
-                <figure>
-                    <img src="{{ field.url }}" alt="{{ field.label }}" class="w-full rounded-lg border border-stone-200" loading="lazy">
-                </figure>
-            {% else %}
-                <h2 class="text-xs font-medium uppercase tracking-wide text-stone-500">{{ field.label }}</h2>
-                {% if field.kind == "url" %}
-                    <p><a href="{{ field.url }}" rel="nofollow noopener noreferrer" class="btn-link break-all">{{ field.text }}</a></p>
-                {% elif field.kind == "relation" %}
-                    <p><a href="{{ field.url }}" class="btn-link">{{ field.text }}</a></p>
-                {% elif field.kind == "textarea" %}
-                    <p class="whitespace-pre-line text-lg text-stone-700">{{ field.text }}</p>
-                {% else %}
-                    <p class="text-lg">{{ field.text }}</p>
-                {% endif %}
+<div class="-mt-2 flex flex-col gap-10 pb-4">
+    <nav aria-label="{{ __('Breadcrumb') }}" class="flex flex-wrap gap-2 text-sm text-muted">
+        <a href="{{ locale_url('/') }}" class="hover:text-accent">{{ __("Home") }}</a><span aria-hidden="true">/</span>
+        <a href="{{ locale_url('/content/' ~ content_type.slug) }}" class="hover:text-accent">{{ type_name }}</a><span aria-hidden="true">/</span>
+        <span class="text-ink" aria-current="page">{{ entry.title }}</span>
+    </nav>
+
+    <div class="flex flex-wrap items-start gap-16">
+        <article class="flex max-w-[720px] min-w-0 flex-[999_1_560px] flex-col gap-7">
+            <header class="flex flex-col gap-5">
+                <div class="flex flex-wrap items-center gap-3">
+                    {% if category %}{{ ui.category_pill(category.text) }}{% endif %}
+                    <span class="font-mono text-[13px] text-muted">{{ type_name }}{% if day %} · {{ day|date(__("date.long")) }}{% endif %}</span>
+                </div>
+                <h1 class="article-title">{{ entry.title }}</h1>
+                {% if summary %}<p class="standfirst whitespace-pre-line">{{ summary.text }}</p>{% endif %}
+            </header>
+            <div class="h-px bg-border"></div>
+
+            {% if cover %}
+                <img src="{{ cover.url }}" alt="" class="aspect-video w-full rounded-lg border border-border object-cover">
             {% endif %}
+
+            {% for field in fields if field.key not in placed %}
+                {% if field.kind == "rich_text" %}
+                    <div class="prose-cms">{{ field.html|safe }}</div>
+                {% elif field.kind == "media" %}
+                    <img src="{{ field.url }}" alt="{{ field.label }}" class="w-full rounded-lg border border-border" loading="lazy">
+                {% else %}
+                    <section class="flex flex-col gap-1">
+                        <h2 class="detail-label">{{ field.label }}</h2>
+                        {% if field.kind == "url" and field.url %}
+                            <p><a href="{{ field.url }}" rel="nofollow noopener noreferrer" class="btn-link break-all">{{ field.text }}</a></p>
+                        {% elif field.kind == "relation" %}
+                            <p><a href="{{ field.url }}" class="btn-link">{{ field.text }}</a></p>
+                        {% elif field.kind == "textarea" %}
+                            <p class="text-lg whitespace-pre-line text-ink-2">{{ field.text }}</p>
+                        {% else %}
+                            <p class="text-lg">{{ __(field.text) if field.kind == "boolean" else field.text }}</p>
+                        {% endif %}
+                    </section>
+                {% endif %}
+            {% endfor %}
+        </article>
+
+        <aside aria-label="{{ __('Article details') }}" class="flex flex-[1_1_260px] flex-col gap-5">
+            <dl class="card flex flex-col gap-[18px] p-6">
+                {% if day %}
+                    <div class="flex flex-col gap-1">
+                        <dt class="detail-label">{{ __("Published on") }}</dt>
+                        <dd class="font-medium">{{ day|date("%Y-%m-%d") }}</dd>
+                    </div>
+                {% endif %}
+                {% if category %}
+                    <div class="flex flex-col gap-1">
+                        <dt class="detail-label">{{ __("Category") }}</dt>
+                        <dd class="font-medium">{{ __(category.text) }}</dd>
+                    </div>
+                {% endif %}
+                <div class="flex flex-col gap-1">
+                    <dt class="detail-label">{{ __("Type") }}</dt>
+                    <dd class="font-medium">{{ type_name }}</dd>
+                </div>
+            </dl>
+            <a href="{{ locale_url('/') }}" class="flex min-h-(--control-h) items-center gap-2 px-1 font-semibold text-accent hover:text-accent-hover">
+                <span class="rotate-180">{{ icons.icon("arrow-right", 16) }}</span>{{ __("All articles") }}
+            </a>
+        </aside>
+    </div>
+
+    {% if read_next %}
+        <section aria-labelledby="next" class="flex flex-col gap-4 border-t border-border pt-8">
+            <h2 id="next" class="eyebrow font-medium">{{ __("Read next") }}</h2>
+            <a href="{{ read_next.url }}" class="group flex flex-wrap items-center justify-between gap-4 rounded-lg border border-border bg-surface p-7">
+                <span class="flex min-w-0 flex-col gap-1.5">
+                    <span class="font-display text-[26px] font-semibold tracking-[-0.015em] group-hover:text-accent">{{ read_next.title }}</span>
+                    {% if read_next.summary %}<span class="text-muted">{{ read_next.summary }}</span>{% endif %}
+                </span>
+                {% if read_next.category %}{{ ui.category_pill(read_next.category, outlined=true) }}{% endif %}
+            </a>
         </section>
-    {% endfor %}
-</article>
+    {% endif %}
+</div>
 {% endblock %}

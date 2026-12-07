@@ -1,16 +1,17 @@
 {% import "components.ui" as ui %}
 <!DOCTYPE html>
-<html lang="en">
+<html lang="{{ locale }}">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="robots" content="noindex">
-    <title>{% block title %}Log in{% endblock %} · {{ app_name }}</title>
+    <title>{% block title %}{{ __("Log in") }}{% endblock %} · {{ app_name }}</title>
     {{ vite("resources/css/app.css") }}
 </head>
 <body class="flex min-h-screen items-center justify-center bg-stone-100 px-4 font-sans text-stone-900 antialiased">
     <main class="w-full max-w-sm">
         <a href="/" class="mb-6 block text-center font-serif text-2xl font-semibold">{{ app_name }}</a>
+        <div class="mb-4 flex justify-center">{{ ui.locale_switcher(locales, locale) }}</div>
         <div class="card">
             {{ ui.flash() }}
             {% block content %}{% endblock %}

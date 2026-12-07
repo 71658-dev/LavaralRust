@@ -4,22 +4,22 @@
 {% import "components.icons" as icons %}
 {% macro stat(label, value) %}
     <div class="flex flex-col gap-2.5 rounded-lg border border-border bg-surface p-5">
-        <span class="text-sm font-medium text-muted">{{ label }}</span>
+        <span class="text-sm font-medium text-muted">{{ __(label) }}</span>
         <span class="font-display text-4xl font-semibold tracking-[-0.02em]">{{ value }}</span>
     </div>
 {% endmacro %}
-{% block title %}Dashboard{% endblock %}
+{% block title %}{{ __("Dashboard") }}{% endblock %}
 {% block content %}
 <div class="page-header">
     <div>
-        <h1 class="page-title">Welcome back, {{ auth_user.name }}</h1>
-        <p class="page-description">{{ published }} published · {{ drafts }} draft{{ "s" if drafts != 1 }}</p>
+        <h1 class="page-title">{{ __("Welcome back, :name", name=auth_user.name) }}</h1>
+        <p class="page-description">{{ __(":count published", count=published) }} · {{ __(":count draft" if drafts == 1 else ":count drafts", count=drafts) }}</p>
     </div>
     <div class="flex flex-wrap gap-2.5">
-        {% if auth_user.role == "admin" %}<a href="/admin/content-types/create" class="btn">New content type</a>{% endif %}
+        {% if auth_user.role == "admin" %}<a href="/admin/content-types/create" class="btn">{{ __("New content type") }}</a>{% endif %}
         {% if content_types|length == 1 %}
             {% set only = content_types[0] %}
-            <a href="/admin/content-types/{{ only.id }}/entries/create" class="btn btn-primary">{{ icons.icon("plus", 16, 2.4) }}New {{ only.name|lower }}</a>
+            <a href="/admin/content-types/{{ only.id }}/entries/create" class="btn btn-primary">{{ icons.icon("plus", 16, 2.4) }}{{ __("New :type", type=only.name|lower) }}</a>
         {% endif %}
     </div>
 </div>
@@ -34,8 +34,8 @@
 <div class="grid grid-cols-[repeat(auto-fit,minmax(min(340px,100%),1fr))] gap-5">
     <section id="content-types" aria-labelledby="content-types-heading" class="card flex scroll-mt-6 flex-col gap-[18px]">
         <div class="flex items-center justify-between">
-            <h2 id="content-types-heading" class="font-display text-xl font-semibold">Content types</h2>
-            {% if auth_user.role == "admin" %}<a href="/admin/content-types" class="btn-link py-2.5">Manage</a>{% endif %}
+            <h2 id="content-types-heading" class="font-display text-xl font-semibold">{{ __("Content types") }}</h2>
+            {% if auth_user.role == "admin" %}<a href="/admin/content-types" class="btn-link py-2.5">{{ __("Manage") }}</a>{% endif %}
         </div>
         {% for ct in content_types %}
             <div class="flex flex-col gap-3 rounded-[12px] border border-border p-[18px]">
@@ -47,21 +47,21 @@
                     </div>
                 </div>
                 <div class="flex flex-wrap gap-2">
-                    <span class="code-chip text-xs">{{ ct.fields|length }} custom field{{ "s" if ct.fields|length != 1 }}</span>
+                    <span class="code-chip text-xs">{{ __(":count custom field" if ct.fields|length == 1 else ":count custom fields", count=ct.fields|length) }}</span>
                     <span class="code-chip text-xs">/content/{{ ct.slug }}</span>
                 </div>
                 <div class="flex flex-wrap gap-2">
-                    <a href="/admin/content-types/{{ ct.id }}/entries" class="btn min-h-10 px-3.5 text-sm">Entries</a>
-                    <a href="/admin/content-types/{{ ct.id }}/entries/create" class="btn btn-dark min-h-10 px-3.5 text-sm">New entry</a>
+                    <a href="/admin/content-types/{{ ct.id }}/entries" class="btn min-h-10 px-3.5 text-sm">{{ __("Entries") }}</a>
+                    <a href="/admin/content-types/{{ ct.id }}/entries/create" class="btn btn-dark min-h-10 px-3.5 text-sm">{{ __("New entry") }}</a>
                 </div>
             </div>
         {% else %}
-            <p class="text-muted">There are no content types yet.{% if auth_user.role == "admin" %} <a href="/admin/content-types/create" class="btn-link">Create the first one.</a>{% endif %}</p>
+            <p class="text-muted">{{ __("There are no content types yet.") }}{% if auth_user.role == "admin" %} <a href="/admin/content-types/create" class="btn-link">{{ __("Create the first one.") }}</a>{% endif %}</p>
         {% endfor %}
     </section>
 
     <section aria-labelledby="recent-heading" class="card flex flex-col gap-2.5">
-        <h2 id="recent-heading" class="font-display text-xl font-semibold">Recent entries</h2>
+        <h2 id="recent-heading" class="font-display text-xl font-semibold">{{ __("Recent entries") }}</h2>
         <div class="flex flex-col">
             {% for entry in recent_entries %}
                 <a href="{{ entry.url }}" class="flex items-center justify-between gap-3 border-divider-soft py-3.5 not-last:border-b hover:text-accent">
@@ -69,20 +69,20 @@
                         <span class="font-semibold">{{ entry.title }}</span>
                         <span class="text-[13px] text-muted">{{ entry.type_name }} · {{ entry.updated_at|date("%Y-%m-%d") }}</span>
                     </span>
-                    {{ ui.status_badge(entry.status) }}
+                    <span class="flex shrink-0 items-center gap-1.5">{{ ui.locale_badge(entry.locale) }}{{ ui.status_badge(entry.status) }}</span>
                 </a>
             {% else %}
-                <p class="py-3.5 text-muted">No entries yet.</p>
+                <p class="py-3.5 text-muted">{{ __("No entries yet.") }}</p>
             {% endfor %}
         </div>
     </section>
 </div>
 
 <section aria-labelledby="activity-heading" class="overflow-hidden rounded-lg border border-border bg-surface">
-    <h2 id="activity-heading" class="border-b border-border px-6 py-5 font-display text-xl font-semibold">{{ "Recent activity" if auth_user.role == "admin" else "Your recent activity" }}</h2>
+    <h2 id="activity-heading" class="border-b border-border px-6 py-5 font-display text-xl font-semibold">{{ __("Recent activity" if auth_user.role == "admin" else "Your recent activity") }}</h2>
     <div class="table-scroll">
         <table class="table min-w-[640px]">
-            <thead><tr><th>When</th><th>Action</th><th>User</th><th>Subject</th><th>IP</th></tr></thead>
+            <thead><tr><th>{{ __("When") }}</th><th>{{ __("Action") }}</th><th>{{ __("User") }}</th><th>{{ __("Subject") }}</th><th>IP</th></tr></thead>
             <tbody>
             {% for log in activity %}
                 <tr>
@@ -93,7 +93,7 @@
                     <td class="font-mono text-[13px] text-muted">{{ log.ip or "—" }}</td>
                 </tr>
             {% else %}
-                <tr><td colspan="5" class="text-muted">No activity yet.</td></tr>
+                <tr><td colspan="5" class="text-muted">{{ __("No activity yet.") }}</td></tr>
             {% endfor %}
             </tbody>
         </table>

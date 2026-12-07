@@ -1,39 +1,150 @@
 {% extends "layouts.admin" %}
 {% set nav = "media" %}
 {% import "components.ui" as ui %}
-{% block title %}Media{% endblock %}
+{% import "components.icons" as icons %}
+{% block title %}{{ __("Media") }}{% endblock %}
 {% block content %}
-<h1 class="mb-6 text-2xl font-semibold">Media library</h1>
-<form method="POST" action="/admin/media" enctype="multipart/form-data" class="card mb-8 flex flex-wrap items-end gap-4">
-    {{ csrf_field() }}
-    <div class="flex-1">
-        <label class="label" for="file">Upload an image</label>
-        <input class="input" id="file" name="file" type="file" accept="image/jpeg,image/png,image/gif,image/webp" required>
-        <p class="help">JPEG, PNG, GIF or WebP, up to 5 MB. The file's contents are checked, and it is stored under a random name.</p>
-        {{ ui.field_error('file') }}
-    </div>
-    <button type="submit" class="btn btn-primary">Upload</button>
-</form>
+{% set all_errors = errors if errors is defined else {} %}
+{% set file_fields = all_errors|list|select("startingwith", "files")|list %}
 
-<div class="grid gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
-    {% for m in rows %}
-        <figure class="card flex flex-col p-3">
-            <img src="{{ m.url }}" alt="{{ m.original_name }}" class="mb-3 aspect-video w-full rounded object-cover" loading="lazy">
-            <figcaption class="flex-1 text-sm">
-                <span class="block truncate font-medium" title="{{ m.original_name }}">{{ m.original_name }}</span>
-                <span class="text-xs text-stone-500">#{{ m.id }} · {{ m.size_kb }} KB · {{ m.created_at|date("%Y-%m-%d") }}</span>
-            </figcaption>
-            {% if m.can_delete %}
-            <form method="POST" action="/admin/media/{{ m.id }}" class="mt-2" data-confirm="Delete this image? Entries that use it will show nothing in its place.">
-                {{ csrf_field() }}
-                <input type="hidden" name="_method" value="DELETE">
-                <button type="submit" class="btn-link text-red-700">Delete</button>
-            </form>
-            {% endif %}
-        </figure>
-    {% else %}
-        <p class="text-stone-500">No images yet.</p>
-    {% endfor %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">{{ __("Media") }}</h1>
+        <p class="page-description">{{ __("Files you upload here can be used in entries and linked from Markdown.") }}</p>
+    </div>
+    <button type="button" class="btn btn-primary" commandfor="upload-dialog" command="show-modal" data-open-upload>{{ icons.icon("upload", 16, 2.2) }}{{ __("Upload") }}</button>
 </div>
-{{ ui.pagination(media) }}
+
+<div class="flex flex-wrap items-center justify-between gap-3">
+    <form method="GET" action="/admin/media" role="search" class="relative flex w-full items-center sm:w-[300px]">
+        <span class="pointer-events-none absolute left-3 flex text-muted">{{ icons.icon("search", 16) }}</span>
+        <input type="search" name="search" value="{{ search or '' }}" aria-label="{{ __('Search media') }}" placeholder="{{ __('Search by file name…') }}" class="input pl-[38px]">
+    </form>
+    <div role="group" aria-label="{{ __('View') }}" class="segmented" data-media-views hidden>
+        <button type="button" aria-pressed="true" data-media-view="grid">{{ __("Grid") }}</button>
+        <button type="button" aria-pressed="false" data-media-view="list">{{ __("List") }}</button>
+    </div>
+</div>
+
+<dialog id="upload-dialog" class="modal upload-dialog" aria-labelledby="upload-heading" {% if file_fields %}data-open-on-load{% endif %}>
+    <form method="POST" action="/admin/media" enctype="multipart/form-data" class="flex flex-col gap-4 rounded-xl bg-surface p-5 sm:p-6" data-uploader
+          data-max-files="10" data-max-bytes="{{ 20 * 1024 * 1024 }}"
+          data-message-unsupported="{{ __(':name isn\'t a supported file type.') }}"
+          data-message-too-big="{{ __(':name is larger than 20 MB.') }}"
+          data-message-too-many="{{ __('You can upload up to 10 files at a time.') }}"
+          data-message-uploading="{{ __('Uploading :count file(s)…') }}"
+          data-label-submit="{{ __('Upload :count file(s)') }}"
+          data-label-remove="{{ __('Remove :name') }}">
+        {{ csrf_field() }}
+        <div class="flex items-start justify-between gap-4">
+            <h2 id="upload-heading" class="font-display text-[22px] font-semibold">{{ __("Upload files") }}</h2>
+            <button type="button" class="btn-icon -mt-2 -mr-2 text-muted hover:bg-chip hover:text-ink" commandfor="upload-dialog" command="close" aria-label="{{ __('Close') }}" data-close-upload>{{ icons.icon("close", 20) }}</button>
+        </div>
+
+        <div class="dropzone" data-dropzone>
+            <span class="dropzone-icon">{{ icons.icon("upload", 26, 1.8) }}</span>
+            <p class="max-w-[420px] text-muted">{{ __("Drag files here, or choose them from your computer.") }}</p>
+            <label for="file" class="btn cursor-pointer has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-accent">
+                {{ __("Choose files") }}
+                <input class="sr-only" id="file" name="files[]" type="file" accept=".jpg,.jpeg,.png,.gif,.webp,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.odt,.ods,.odp,.rtf,.epub,.zip,.7z,.rar,.gz,.tgz,.tar,.mp3,.m4a,.ogg,.opus,.wav,.flac,.aac,.mp4,.m4v,.webm,.mov" multiple required {% if file_fields %}aria-describedby="files-errors" aria-invalid="true"{% endif %}>
+            </label>
+            <p class="text-[13px] text-muted">{{ __("Images, PDF, Office and OpenDocument files, archives, audio and video · up to 20 MB each · up to 10 at a time") }}</p>
+        </div>
+
+        <ul class="upload-queue" aria-label="{{ __('Files to upload') }}" data-upload-queue hidden></ul>
+        <p class="text-sm font-medium empty:hidden" role="status" aria-live="polite" data-upload-status></p>
+        {% if file_fields %}
+            <ul id="files-errors" class="space-y-1">
+                {% for field in file_fields %}{% for message in all_errors[field] %}<li class="error-text mt-0">{{ __(message) }}</li>{% endfor %}{% endfor %}
+            </ul>
+        {% endif %}
+
+        <div class="flex flex-wrap justify-end gap-2">
+            <button type="button" class="btn" commandfor="upload-dialog" command="close" data-close-upload>{{ __("Cancel") }}</button>
+            <button type="submit" class="btn btn-primary" data-upload-submit>{{ __("Upload") }}</button>
+        </div>
+
+        {% for kind in ["image", "pdf", "document", "spreadsheet", "presentation", "archive", "audio", "video", "file"] %}
+            <template data-kind-icon="{{ kind }}">{{ icons.icon(kind, 22) }}</template>
+        {% endfor %}
+    </form>
+</dialog>
+
+{% if rows %}
+    <section aria-label="{{ __('Media library') }}" data-media-library>
+        <ul class="media-grid" data-media-layout="grid">
+            {% for m in rows %}
+                <li class="media-item">
+                    {% set playable = m.kind in ["audio", "video"] %}
+                    <a href="{{ m.url }}" target="_blank" rel="noopener" class="media-thumb"
+                       aria-label="{{ __('Play :name', name=m.original_name) if playable else (__('View :name', name=m.original_name) if m.is_image else __('Open :name', name=m.original_name)) }}"
+                       {% if playable %}data-play="{{ m.kind }}" data-name="{{ m.original_name }}"{% elif m.is_image %}data-lightbox-open data-name="{{ m.original_name }}"{% endif %}>
+                        {% if m.is_image %}
+                            <img src="{{ m.url }}" alt="" loading="lazy" class="size-full object-cover">
+                        {% elif m.kind == "video" %}
+                            <video src="{{ m.url }}#t=0.1" preload="metadata" muted playsinline tabindex="-1" aria-hidden="true" class="size-full bg-ink object-cover"></video>
+                        {% else %}
+                            <span class="media-kind-icon" data-kind="{{ m.kind }}">{{ icons.icon(m.kind, 32, 1.6) }}</span>
+                        {% endif %}
+                        {% if playable %}<span class="play-badge">{{ icons.icon("play", 18) }}</span>{% endif %}
+                    </a>
+                    <div class="flex min-w-0 flex-1 flex-col gap-0.5">
+                        <span class="truncate font-semibold" title="{{ m.original_name }}">{{ m.original_name }}</span>
+                        <span class="font-mono text-xs text-muted">#{{ m.id }} · {{ m.size_kb }} KB · {{ m.created_at|date("%Y-%m-%d") }}</span>
+                        <code class="media-url truncate font-mono text-xs text-ink-2" title="{{ m.url }}">{{ m.url }}</code>
+                    </div>
+                    {% if m.can_delete %}
+                        <form method="POST" action="/admin/media/{{ m.id }}" data-confirm="{{ __('Delete this file? Entries that use it will show nothing in its place.') }}">
+                            {{ csrf_field() }}
+                            <input type="hidden" name="_method" value="DELETE">
+                            <button type="submit" class="btn-icon text-muted hover:bg-accent-soft hover:text-accent" aria-label="{{ __('Delete :name', name=m.original_name) }}" title="{{ __('Delete') }}">{{ icons.icon("trash", 18) }}</button>
+                        </form>
+                    {% endif %}
+                </li>
+            {% endfor %}
+        </ul>
+        {{ ui.pagination(media) }}
+    </section>
+{% elif library_is_empty %}
+    <section class="card flex flex-col items-center gap-4 py-14 text-center">
+        <span class="dropzone-icon">{{ icons.icon("media", 28, 1.8) }}</span>
+        <div class="flex flex-col gap-1.5">
+            <h2 class="font-display text-[22px] font-semibold">{{ __("No media yet") }}</h2>
+            <p class="max-w-[420px] text-muted">{{ __("Upload files to use them in entries.") }}</p>
+        </div>
+        <button type="button" class="btn" commandfor="upload-dialog" command="show-modal" data-open-upload>{{ __("Choose files") }}</button>
+    </section>
+{% elif search %}
+    <p class="text-muted">{{ __("No files match “:search”.", search=search) }} <a href="/admin/media" class="btn-link">{{ __("Show all") }}</a></p>
+{% endif %}
+
+<dialog id="player-dialog" class="modal player-dialog" aria-labelledby="player-heading" data-player>
+    <div class="flex flex-col gap-4 rounded-xl bg-surface p-5">
+        <div class="flex items-start justify-between gap-4">
+            <h2 id="player-heading" class="min-w-0 truncate font-display text-lg font-semibold" data-player-title></h2>
+            <button type="button" class="btn-icon -mt-2 -mr-2 shrink-0 text-muted hover:bg-chip hover:text-ink" aria-label="{{ __('Close') }}" data-player-close>{{ icons.icon("close", 20) }}</button>
+        </div>
+        <div data-player-stage></div>
+        <p class="text-sm text-muted">{{ __("Doesn't play?") }} <a href="#" target="_blank" rel="noopener" class="btn-link" data-player-open>{{ __("Open the file in a new tab") }}</a></p>
+    </div>
+</dialog>
+
+<dialog class="modal lightbox" aria-label="{{ __('Image preview') }}" data-lightbox>
+    <div class="lightbox-stage" data-lightbox-stage>
+        <img src="" alt="" class="lightbox-image" data-lightbox-image>
+        <p class="lightbox-caption" data-lightbox-caption></p>
+    </div>
+    <button type="button" class="btn-icon absolute top-4 right-4 text-white hover:bg-white/15" aria-label="{{ __('Close') }}" data-lightbox-close>{{ icons.icon("close", 24) }}</button>
+</dialog>
+
+<section aria-labelledby="media-hints" class="grid grid-cols-[repeat(auto-fit,minmax(240px,1fr))] gap-4">
+    <div class="card flex flex-col gap-2 p-5">
+        <h3 id="media-hints" class="text-[15px] font-semibold">{{ __("Image fields") }}</h3>
+        <p class="text-sm leading-normal text-muted">{{ __("Pick an uploaded image in any Image field of an entry, such as a cover image. Image fields only list images.") }}</p>
+    </div>
+    <div class="card flex flex-col gap-2 p-5">
+        <h3 class="text-[15px] font-semibold">{{ __("In the body") }}</h3>
+        <p class="text-sm leading-normal text-muted">{{ __("In a Markdown field, show an image with ![description](URL), or link any file with [file name](URL). Switch to List to see each file's URL.") }}</p>
+    </div>
+</section>
 {% endblock %}

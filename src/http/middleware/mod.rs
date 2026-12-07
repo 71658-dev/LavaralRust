@@ -4,6 +4,7 @@ use laravel::prelude::*;
 use laravel::view;
 
 use crate::models::{AuditLog, Role, User};
+use crate::support::i18n::{self, Locale};
 
 /// Adds a nonce-based Content-Security-Policy plus the headers `SecurityHeaders` leaves out...
 #[middleware]
@@ -13,9 +14,11 @@ pub async fn csp_headers(request: Request, next: Next) -> Response {
 
     let response = next.run(request).await;
 
+    // `blob:` is for the upload dialog's previews of files that haven't been sent yet. Only script on this page
+    // can make one, and browsers don't count it as 'self'...
     let csp = format!(
         "default-src 'self'; script-src 'nonce-{nonce}' 'strict-dynamic'; style-src 'self' 'nonce-{nonce}'; \
-         img-src 'self' data:; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; \
+         img-src 'self' data: blob:; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; \
          frame-ancestors 'self'"
     );
 
@@ -64,4 +67,26 @@ pub async fn ensure_role(auth: Auth<User>, request: Request, next: Next, role: R
     laravel::abort_unless(allowed, 403)?;
 
     Ok(next.run(request).await)
+}
+
+/// Runs the request in the reader's preferred language and shares it, with the choices, with every view...
+#[middleware]
+pub async fn set_locale(request: Request, next: Next) -> Response {
+    use_locale(Locale::preferred(&request));
+
+    next.run(request).await
+}
+
+/// Runs a public page in the language its URL names, whatever the reader's preference...
+#[middleware]
+pub async fn public_locale(request: Request, next: Next, locale: Locale) -> Response {
+    use_locale(locale);
+
+    next.run(request).await
+}
+
+fn use_locale(locale: Locale) {
+    laravel::context::add("locale", locale);
+    view::share("locale", locale.code());
+    view::share("locales", i18n::options());
 }

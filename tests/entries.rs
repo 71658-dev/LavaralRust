@@ -1,4 +1,5 @@
-use app::models::{ContentType, Entry, EntryStatus, User};
+use app::models::{ContentType, Entry, EntryStatus, FieldDef, FieldKind, Media, User};
+use laravel::db::Json;
 use laravel::model::create;
 use laravel::testing::prelude::*;
 
@@ -183,5 +184,61 @@ async fn the_entry_form_renders_every_field_kind(app: Application) -> laravel::R
 
     app.get(&format!("/admin/content-types/{}/edit", products.id)).acting_as(&admin).await.assert_ok();
     app.get("/admin").acting_as(&admin).await.assert_ok().assert_see("Product");
+    Ok(())
+}
+
+#[laravel::test]
+async fn saving_keeps_the_values_of_removed_fields(app: Application) -> laravel::Result<()> {
+    let admin = User::factory().admin().create().await?;
+    let products = product_type(&app, &admin).await?;
+    let entry = create!(Entry::factory() {
+        content_type: &products,
+        data: json!({ "price": 5, "subtitle": "From a field that was removed" }),
+    })
+    .await?;
+
+    app.put(&format!("/admin/content-types/{}/entries/{}", products.id, entry.id))
+        .acting_as(&admin)
+        .form([("title", "Renamed"), ("slug", entry.slug.as_str()), ("status", "draft"), ("fields[price]", "7")])
+        .await
+        .assert_valid(&[])
+        .assert_redirect();
+
+    let saved = Entry::find(entry.id).await?.expect("entry still exists");
+    assert_eq!(saved.data, json!({ "price": 7, "subtitle": "From a field that was removed" }));
+    Ok(())
+}
+
+async fn image(name: &str) -> laravel::Result<Media> {
+    let path = format!("media/{name}");
+    create!(Media { path, original_name: name, mime: "image/png", size: 100, uploaded_by: None }).await
+}
+
+#[laravel::test]
+async fn the_image_picker_keeps_an_older_image_the_entry_uses(app: Application) -> laravel::Result<()> {
+    let admin = User::factory().admin().create().await?;
+    let cover = FieldDef {
+        key: "cover".into(),
+        label: "Cover".into(),
+        kind: FieldKind::Media,
+        required: false,
+        help: None,
+        options: vec![],
+        max_length: None,
+        target_type_id: None,
+    };
+    let content_type = create!(ContentType::factory() { fields: Json(vec![cover]) }).await?;
+    let oldest = image("oldest.png").await?;
+    for n in 0..200 {
+        image(&format!("{n}.png")).await?;
+    }
+    let entry = create!(Entry::factory() { content_type: &content_type, data: json!({ "cover": oldest.id }) }).await?;
+
+    // The picker lists the newest 200 images, so without the entry's own image it would save as empty
+    app.get(&format!("/admin/content-types/{}/entries/{}/edit", content_type.id, entry.id))
+        .acting_as(&admin)
+        .await
+        .assert_ok()
+        .assert_see_html(&format!(r#"<option value="{}" selected>oldest.png</option>"#, oldest.id));
     Ok(())
 }

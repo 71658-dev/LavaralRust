@@ -159,7 +159,60 @@ async fn responses_carry_security_headers(app: Application) {
     app.get("/login")
         .await
         .assert_header_present("content-security-policy")
+        .assert_header_contains("content-security-policy", "img-src 'self' data: blob:")
         .assert_header("x-frame-options", "SAMEORIGIN")
         .assert_header("x-content-type-options", "nosniff")
         .assert_header("referrer-policy", "strict-origin-when-cross-origin");
+}
+
+#[laravel::test]
+async fn private_pages_are_never_cached(app: Application) -> laravel::Result<()> {
+    let user = User::factory().create().await?;
+
+    app.get("/admin").acting_as(&user).await.assert_ok().assert_header_contains("cache-control", "no-store");
+    app.get("/reset-password/a-token?email=someone%40example.com")
+        .await
+        .assert_ok()
+        .assert_header_contains("cache-control", "no-store");
+    Ok(())
+}
+
+#[laravel::test]
+async fn admins_change_their_own_password_on_their_account_page(app: Application) -> laravel::Result<()> {
+    let admin = User::factory().admin().create().await?;
+    let author = User::factory().create().await?;
+    let password = "Brand-new-pass-1";
+    let changes = |user: &User, role| {
+        [
+            ("name", user.name.clone()),
+            ("email", user.email.clone()),
+            ("role", String::from(role)),
+            ("is_active", "1".into()),
+            ("password", password.into()),
+            ("password_confirmation", password.into()),
+        ]
+    };
+
+    app.get(&format!("/admin/users/{}/edit", admin.id))
+        .acting_as(&admin)
+        .await
+        .assert_ok()
+        .assert_see("Change your own password on your account page.");
+    app.put(&format!("/admin/users/{}", admin.id))
+        .acting_as(&admin)
+        .form(changes(&admin, "admin"))
+        .await
+        .assert_invalid(&["password"]);
+
+    app.put(&format!("/admin/users/{}", author.id))
+        .acting_as(&admin)
+        .form(changes(&author, "author"))
+        .await
+        .assert_valid(&[])
+        .assert_redirect();
+    app.post("/login")
+        .form([("email", author.email.as_str()), ("password", password)])
+        .await
+        .assert_redirect_to("/admin");
+    Ok(())
 }

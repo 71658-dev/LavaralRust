@@ -1,0 +1,6 @@
+{
+    "date.long": "%B %-d, %Y",
+    "role.admin": "Admin",
+    "role.author": "Author",
+    "role.editor": "Editor"
+}

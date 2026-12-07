@@ -1,7 +1,7 @@
 {% import "components.ui" as ui %}
 {% set active = nav if nav is defined else "" %}
 <!DOCTYPE html>
-<html lang="en">
+<html lang="{{ locale }}">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -12,14 +12,15 @@
 <div class="flex min-h-screen flex-col">
     <header class="border-b border-border">
         <div class="site-container flex flex-wrap items-center justify-between gap-4 py-[18px]">
-            <a href="/" class="flex items-center gap-2.5 hover:text-ink">
+            <a href="{{ locale_url('/') }}" class="flex items-center gap-2.5 hover:text-ink">
                 <span class="logo-mark" aria-hidden="true">R</span>
                 <span class="font-display text-[19px] font-bold tracking-[-0.01em]">{{ app_name }}</span>
             </a>
-            <nav aria-label="Main" class="flex flex-wrap items-center gap-1 text-[15px] font-medium">
-                <a href="/" class="site-nav-link" {% if active == "latest" %}aria-current="page"{% endif %}>Latest</a>
-                <a href="{{ '/admin' if auth_user is defined and auth_user else '/login' }}" class="ml-2 inline-flex min-h-(--control-h) items-center rounded-[8px] border border-border-strong bg-surface px-4 hover:border-ink-2">Admin</a>
+            <nav aria-label="{{ __('Main') }}" class="flex flex-wrap items-center gap-1 text-[15px] font-medium">
+                <a href="{{ locale_url('/') }}" class="site-nav-link" {% if active == "latest" %}aria-current="page"{% endif %}>{{ __("Latest") }}</a>
+                <a href="{{ '/admin' if auth_user is defined and auth_user else '/login' }}" class="ml-2 inline-flex min-h-(--control-h) items-center rounded-[8px] border border-border-strong bg-surface px-4 hover:border-ink-2">{{ __("Admin") }}</a>
             </nav>
+            <div class="w-full sm:w-auto">{{ ui.locale_switcher(alternates if alternates is defined else locales, locale) }}</div>
         </div>
     </header>
 
@@ -31,7 +32,7 @@
     <footer class="border-t border-border">
         <div class="site-container flex flex-wrap justify-between gap-3 py-7 text-sm text-muted">
             <span>© {{ app_name }}</span>
-            <span class="font-mono text-[13px]">Runs on Laravel for Rust</span>
+            <span class="font-mono text-[13px]">{{ __("Runs on Laravel for Rust") }}</span>
         </div>
     </footer>
 </div>

@@ -1,22 +1,22 @@
 {% macro flash() %}
     {% if session("status") %}
-        <div role="status" class="notice">{{ session("status") }}</div>
+        <div role="status" class="notice">{{ __(session("status")) }}</div>
     {% endif %}
 {% endmacro %}
 
 {% macro field_error(name, form=none) %}
     {% set message = error(name, form=form) if form else error(name) %}
-    {% if message %}<p class="error-text" id="{{ name|replace('.', '-') }}-error">{{ message }}</p>{% endif %}
+    {% if message %}<p class="error-text" id="{{ name|replace('.', '-') }}-error">{{ __(message) }}</p>{% endif %}
 {% endmacro %}
 
 {% macro pagination(paginator) %}
     {% if paginator.last_page > 1 %}
-        <nav class="mt-8 flex flex-wrap items-center gap-1 text-sm" aria-label="Pagination">
+        <nav class="mt-8 flex flex-wrap items-center gap-1 text-sm" aria-label="{{ __('Pagination') }}">
             {% for link in paginator.links %}
                 {% if link.url %}
-                    <a href="{{ link.url }}" class="inline-flex min-h-(--control-h) min-w-(--control-h) items-center justify-center rounded-md px-3 font-semibold {{ 'bg-ink text-white' if link.active else 'text-ink-2 hover:bg-chip' }}" {% if link.active %}aria-current="page"{% endif %}>{{ link.label|safe }}</a>
+                    <a href="{{ link.url }}" class="inline-flex min-h-(--control-h) min-w-(--control-h) items-center justify-center rounded-md px-3 font-semibold {{ 'bg-ink text-white' if link.active else 'text-ink-2 hover:bg-chip' }}" {% if link.active %}aria-current="page"{% endif %}>{{ __(link.label)|safe }}</a>
                 {% else %}
-                    <span class="inline-flex min-h-(--control-h) items-center px-3 text-muted">{{ link.label|safe }}</span>
+                    <span class="inline-flex min-h-(--control-h) items-center px-3 text-muted">{{ __(link.label)|safe }}</span>
                 {% endif %}
             {% endfor %}
         </nav>
@@ -24,5 +24,45 @@
 {% endmacro %}
 
 {% macro status_badge(status) %}
-    <span class="badge {{ 'badge-published' if status == 'published' else 'badge-draft' }}">{{ status|capitalize }}</span>
+    <span class="badge {{ 'badge-published' if status == 'published' else 'badge-draft' }}">{{ __(status|capitalize) }}</span>
+{% endmacro %}
+
+{% macro locale_badge(code) %}
+    <span class="badge badge-muted font-mono text-xs" title="{{ __('Language') }}">{{ code }}</span>
+{% endmacro %}
+
+{# Categories are stored in English; readers see them in their language. #}
+{% macro category_pill(category, outlined=false) %}
+    <span class="{{ 'pill-outline' if outlined else 'pill' }}">{{ __(category) }}</span>
+{% endmacro %}
+
+{% macro entry_row(card) %}
+    <a href="{{ card.url }}" class="entry-row">
+        {% set day = card.published_on or card.published_at %}
+        <span class="font-mono text-[13px] text-muted">{% if day %}{{ day|date("%Y-%m-%d") }}{% endif %}</span>
+        <span class="flex min-w-0 flex-col gap-1.5">
+            <span class="entry-row-title">{{ card.title }}</span>
+            {% if card.summary %}<span class="text-[15px] text-muted">{{ card.summary }}</span>{% endif %}
+        </span>
+        {% if card.category %}<span class="self-start sm:self-auto">{{ category_pill(card.category, outlined=true) }}</span>{% endif %}
+    </a>
+{% endmacro %}
+
+{# One button per language: saves the choice in the session, then opens `target.url` (or goes back). #}
+{% macro locale_switcher(targets, current, tone="light") %}
+    <div class="flex flex-wrap items-center gap-1" role="group" aria-label="{{ __('Language') }}">
+        {% for target in targets %}
+            {% if target.code == current %}
+                <span lang="{{ target.code }}" aria-current="true" class="inline-flex min-h-(--control-h) items-center rounded-[8px] px-3 text-sm font-semibold {{ 'bg-(--sidebar-active-bg) text-white' if tone == 'dark' else 'bg-chip text-ink' }}">{{ target.label }}</span>
+            {% else %}
+                <form method="POST" action="/locale">
+                    {{ csrf_field() }}
+                    <input type="hidden" name="_method" value="PUT">
+                    <input type="hidden" name="locale" value="{{ target.code }}">
+                    {% if target.url is defined %}<input type="hidden" name="to" value="{{ target.url }}">{% endif %}
+                    <button type="submit" lang="{{ target.code }}" class="inline-flex min-h-(--control-h) items-center rounded-[8px] px-3 text-sm font-medium {{ 'hover:bg-(--sidebar-active-bg) hover:text-white' if tone == 'dark' else 'text-ink-2 hover:text-accent' }}">{{ target.label }}</button>
+                </form>
+            {% endif %}
+        {% endfor %}
+    </div>
 {% endmacro %}

@@ -1,53 +1,53 @@
 {% extends "layouts.admin" %}
 {% set nav = "account" %}
 {% import "components.ui" as ui %}
-{% block title %}Your account{% endblock %}
+{% block title %}{{ __("Your account") }}{% endblock %}
 {% block content %}
-<h1 class="mb-6 text-2xl font-semibold">Your account</h1>
+<h1 class="mb-6 text-2xl font-semibold">{{ __("Your account") }}</h1>
 <div class="grid gap-6 lg:grid-cols-2">
     <section class="card">
-        <h2 class="mb-1 text-lg font-semibold">Change password</h2>
-        <p class="mb-4 text-sm text-stone-600">Changing your password logs you out on every other device.</p>
+        <h2 class="mb-1 text-lg font-semibold">{{ __("Change password") }}</h2>
+        <p class="mb-4 text-sm text-stone-600">{{ __("Changing your password logs you out on every other device.") }}</p>
         <form method="POST" action="/admin/account/password" class="space-y-4">
             {{ csrf_field() }}
             <input type="hidden" name="_method" value="PUT">
             <input type="hidden" name="username" value="{{ auth_user.email }}" autocomplete="username">
             <div>
-                <label class="label" for="current_password">Current password</label>
+                <label class="label" for="current_password">{{ __("Current password") }}</label>
                 <input class="input" id="current_password" name="current_password" type="password" autocomplete="current-password" required>
                 {{ ui.field_error('current_password') }}
             </div>
             <div>
-                <label class="label" for="password">New password</label>
+                <label class="label" for="password">{{ __("New password") }}</label>
                 <input class="input" id="password" name="password" type="password" autocomplete="new-password" required>
-                <p class="help">At least 12 characters, with upper and lower case letters and a number.</p>
+                <p class="help">{{ __("At least 12 characters, with upper and lower case letters and a number.") }}</p>
                 {{ ui.field_error('password') }}
             </div>
             <div>
-                <label class="label" for="password_confirmation">Confirm new password</label>
+                <label class="label" for="password_confirmation">{{ __("Confirm new password") }}</label>
                 <input class="input" id="password_confirmation" name="password_confirmation" type="password" autocomplete="new-password" required>
             </div>
-            <button type="submit" class="btn btn-primary">Update password</button>
+            <button type="submit" class="btn btn-primary">{{ __("Update password") }}</button>
         </form>
     </section>
 
     <section class="card">
-        <h2 class="mb-1 text-lg font-semibold">Log out other devices</h2>
-        <p class="mb-4 text-sm text-stone-600">Signed in somewhere you don't recognise? Confirm your password to end every other session, including "remember me" logins.</p>
+        <h2 class="mb-1 text-lg font-semibold">{{ __("Log out other devices") }}</h2>
+        <p class="mb-4 text-sm text-stone-600">{{ __("Signed in somewhere you don't recognise? Confirm your password to end every other session, including \"remember me\" logins.") }}</p>
         <form method="POST" action="/admin/account/sessions" class="space-y-4">
             {{ csrf_field() }}
             <input type="hidden" name="_method" value="DELETE">
             <div>
-                <label class="label" for="other_password">Password</label>
+                <label class="label" for="other_password">{{ __("Password") }}</label>
                 <input class="input" id="other_password" name="password" type="password" autocomplete="current-password" required>
                 {{ ui.field_error('password', form='other_sessions') }}
             </div>
-            <button type="submit" class="btn btn-danger">Log out other devices</button>
+            <button type="submit" class="btn btn-danger">{{ __("Log out other devices") }}</button>
         </form>
         <dl class="mt-8 grid grid-cols-3 gap-2 border-t border-stone-200 pt-4 text-sm">
-            <dt class="text-stone-500">Name</dt><dd class="col-span-2">{{ auth_user.name }}</dd>
-            <dt class="text-stone-500">Email</dt><dd class="col-span-2">{{ auth_user.email }}</dd>
-            <dt class="text-stone-500">Role</dt><dd class="col-span-2">{{ auth_user.role|capitalize }}</dd>
+            <dt class="text-stone-500">{{ __("Name") }}</dt><dd class="col-span-2">{{ auth_user.name }}</dd>
+            <dt class="text-stone-500">{{ __("Email") }}</dt><dd class="col-span-2">{{ auth_user.email }}</dd>
+            <dt class="text-stone-500">{{ __("Role") }}</dt><dd class="col-span-2">{{ __("role." ~ auth_user.role) }}</dd>
         </dl>
     </section>
 </div>

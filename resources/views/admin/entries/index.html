@@ -3,33 +3,43 @@
 {% import "components.ui" as ui %}
 {% block title %}{{ content_type.name }}{% endblock %}
 {% block content %}
+{% set base = "/admin/content-types/" ~ content_type.id ~ "/entries" %}
 <div class="mb-6 flex flex-wrap items-center justify-between gap-4">
     <div>
-        <p class="text-sm text-stone-500"><a href="/admin" class="hover:underline">Content</a> /</p>
+        <p class="text-sm text-stone-500"><a href="/admin" class="hover:underline">{{ __("Content") }}</a> /</p>
         <h1 class="text-2xl font-semibold">{{ content_type.name }}</h1>
     </div>
     <div class="flex gap-2">
-        {% if auth_user.role == "admin" %}<a href="/admin/content-types/{{ content_type.id }}/edit" class="btn">Edit schema</a>{% endif %}
-        <a href="/admin/content-types/{{ content_type.id }}/entries/create" class="btn btn-primary">New {{ content_type.name|lower }}</a>
+        {% if auth_user.role == "admin" %}<a href="/admin/content-types/{{ content_type.id }}/edit" class="btn">{{ __("Edit schema") }}</a>{% endif %}
+        <a href="{{ base }}/create" class="btn btn-primary">{{ __("New :type", type=content_type.name|lower) }}</a>
     </div>
 </div>
+
+<nav class="mb-4 flex flex-wrap gap-1" aria-label="{{ __('Language') }}">
+    <a href="{{ base }}" class="btn min-h-10 text-sm {{ 'btn-dark' if not locale_filter }}" {% if not locale_filter %}aria-current="page"{% endif %}>{{ __("All languages") }}</a>
+    {% for option in locales %}
+        <a href="{{ base }}?locale={{ option.code }}" lang="{{ option.code }}" class="btn min-h-10 text-sm {{ 'btn-dark' if locale_filter == option.code }}" {% if locale_filter == option.code %}aria-current="page"{% endif %}>{{ option.label }}</a>
+    {% endfor %}
+</nav>
+
 <div class="card overflow-x-auto p-0">
     <table class="table">
-        <thead><tr><th>Title</th><th>Status</th><th>Author</th><th>Updated</th><th></th></tr></thead>
+        <thead><tr><th>{{ __("Title") }}</th><th>{{ __("Language") }}</th><th>{{ __("Status") }}</th><th>{{ __("Author") }}</th><th>{{ __("Updated") }}</th><th></th></tr></thead>
         <tbody>
         {% for row in rows %}
             <tr>
                 <td class="font-medium">{{ row.title }}<div class="font-mono text-xs text-stone-500">{{ row.slug }}</div></td>
+                <td>{{ ui.locale_badge(row.locale) }}</td>
                 <td>{{ ui.status_badge(row.status) }}</td>
                 <td>{{ row.author or "—" }}</td>
                 <td class="whitespace-nowrap text-stone-600">{{ row.updated_at|date("%Y-%m-%d %H:%M") }}</td>
                 <td class="whitespace-nowrap text-right">
-                    {% if row.status == "published" %}<a href="/content/{{ content_type.slug }}/{{ row.slug }}" class="btn-link">View</a>{% endif %}
-                    {% if row.can_edit %}<a href="/admin/content-types/{{ content_type.id }}/entries/{{ row.id }}/edit" class="btn-link ml-3">Edit</a>{% endif %}
+                    {% if row.status == "published" %}<a href="{{ row.public_url }}" class="btn-link">{{ __("View") }}</a>{% endif %}
+                    {% if row.can_view %}<a href="{{ base }}/{{ row.id }}/edit" class="btn-link ml-3">{{ __("Edit") if row.can_edit else __("Details") }}</a>{% endif %}
                 </td>
             </tr>
         {% else %}
-            <tr><td colspan="5" class="text-stone-500">No entries yet.</td></tr>
+            <tr><td colspan="6" class="text-stone-500">{{ __("No entries yet.") }}</td></tr>
         {% endfor %}
         </tbody>
     </table>

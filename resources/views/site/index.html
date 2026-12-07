@@ -1,15 +1,66 @@
 {% extends "layouts.site" %}
 {% import "components.ui" as ui %}
+{% import "components.icons" as icons %}
 {% set nav = "latest" %}
 {% block content %}
-<h1 class="mb-8 font-serif text-3xl font-semibold">Latest</h1>
-{% for card in entries.data %}
-    <article class="mb-6 border-b border-stone-200 pb-6">
-        <p class="mb-1 text-xs uppercase tracking-wide text-stone-500"><a href="{{ card.type_url }}" class="hover:underline">{{ card.type_name }}</a>{% if card.published_at %} · {{ card.published_at|date("%B %-d, %Y") }}{% endif %}</p>
-        <h2 class="font-serif text-2xl font-semibold"><a href="{{ card.url }}" class="hover:text-teal-800">{{ card.title }}</a></h2>
-    </article>
+{% if featured %}
+<div class="flex flex-col gap-14">
+    {% if entries.current_page == 1 %}
+        {% set day = featured.published_on or featured.published_at %}
+        <section aria-labelledby="latest" class="flex flex-col gap-5">
+            <p class="eyebrow">{{ __("Latest") }}{% if day %} · {{ day|date(__("date.long")) }}{% endif %}</p>
+            <a href="{{ featured.url }}" class="hero-card">
+                <div class="flex flex-col justify-center gap-5 p-7 sm:p-12">
+                    {% if featured.category %}{{ ui.category_pill(featured.category) }}{% endif %}
+                    <h1 id="latest" class="hero-title">{{ featured.title }}</h1>
+                    {% if featured.summary %}<p class="text-[19px] leading-[1.55] text-ink-2">{{ featured.summary }}</p>{% endif %}
+                    <span class="flex items-center gap-2 text-[15px] font-semibold text-accent">{{ __("Read article") }} {{ icons.icon("arrow-right", 16) }}</span>
+                </div>
+                {% if featured.cover_url %}
+                    <img src="{{ featured.cover_url }}" alt="" class="size-full min-h-80 object-cover">
+                {% else %}
+                    <div class="hero-panel" aria-hidden="true">
+                        <div class="flex gap-1.5">
+                            <span class="size-2.5 rounded-full bg-accent"></span>
+                            <span class="size-2.5 rounded-full bg-[#5a544b]"></span>
+                            <span class="size-2.5 rounded-full bg-[#5a544b]"></span>
+                        </div>
+                        <div>
+                            <div class="text-(--sidebar-muted)">// {{ __(featured.type_name) }}</div>
+                            {% if featured.category %}<div>category <span class="text-accent-on-dark">{{ featured.category }}</span></div>{% endif %}
+                            {% if day %}<div>published <span class="text-accent-on-dark">{{ day|date("%Y-%m-%d") }}</span></div>{% endif %}
+                            <div>locale <span class="text-accent-on-dark">{{ locale }}</span></div>
+                        </div>
+                        <div class="break-all text-(--sidebar-muted)">{{ featured.url }}</div>
+                    </div>
+                {% endif %}
+            </a>
+        </section>
+    {% endif %}
+
+    <section aria-labelledby="all" class="flex flex-col gap-5">
+        <div class="flex flex-wrap items-end justify-between gap-4 border-b border-border pb-4">
+            <h2 id="all" class="font-display text-[28px] font-semibold tracking-[-0.015em]">{{ __("All articles") }}</h2>
+            {% if categories %}
+                <nav aria-label="{{ __('Filter by category') }}" class="flex flex-wrap gap-2">
+                    <a href="{{ locale_url('/') }}" class="filter-pill" {% if not category %}aria-current="page"{% endif %}>{{ __("All") }}</a>
+                    {% for choice in categories %}
+                        <a href="{{ locale_url('/') }}?category={{ choice|urlencode }}" class="filter-pill" {% if category == choice %}aria-current="page"{% endif %}>{{ __(choice) }}</a>
+                    {% endfor %}
+                </nav>
+            {% endif %}
+        </div>
+        <div class="flex flex-col">
+            {% for card in entries.data %}
+                {{ ui.entry_row(card) }}
+            {% else %}
+                <p class="py-8 text-muted">{{ __("No articles in this category yet.") }}</p>
+            {% endfor %}
+        </div>
+        {{ ui.pagination(entries) }}
+    </section>
+</div>
 {% else %}
-    <p class="text-stone-600">Nothing has been published yet.</p>
-{% endfor %}
-{{ ui.pagination(entries) }}
+    <p class="text-muted">{{ __("Nothing has been published yet.") }}</p>
+{% endif %}
 {% endblock %}

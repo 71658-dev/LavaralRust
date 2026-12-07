@@ -1,20 +1,32 @@
 use laravel::auth::{Authenticate, RedirectIfAuthenticated};
-use laravel::http::middleware::Throttle;
+use laravel::http::middleware::{CacheHeaders, LimitUploads, Throttle, Timeout};
 use laravel::prelude::*;
+use laravel::rate_limit::Limit;
+use laravel::time::ToSpan;
 
 use crate::http::handlers::admin::{account, content_types, dashboard, entries, media, other_sessions, users};
 use crate::http::handlers::{
-    forgot_passwords, home, password_resets, published_entries, published_types, sessions,
+    forgot_passwords, home, locale, password_resets, published_entries, published_types, sessions,
 };
-use crate::http::middleware::{ensure_active, ensure_role};
+use crate::http::middleware::{ensure_active, ensure_role, public_locale};
 use crate::models::Role;
+use crate::support::i18n::Locale;
 
 pub fn routes(route: &mut Router) {
-    route.get("/", home::index);
-    route.get("/content/{type}", published_types::show);
-    route.get("/content/{type}/{slug}", published_entries::show);
+    for locale in Locale::ALL {
+        let prefix = if locale == Locale::DEFAULT { String::new() } else { format!("/{}", locale.code()) };
 
-    route.middleware(RedirectIfAuthenticated).group(|route| {
+        route.prefix(&prefix).middleware(public_locale(locale)).group(|route| {
+            route.get("/", home::index);
+            route.get("/content/{type}", published_types::show);
+            route.get("/content/{type}/{slug}", published_entries::show);
+        });
+    }
+
+    route.put("/locale", locale::update);
+
+    // Sign-in pages and the admin carry tokens and private data, so browsers mustn't keep a copy...
+    route.middleware((RedirectIfAuthenticated, CacheHeaders::new().no_store())).group(|route| {
         route.get("/login", sessions::create);
         route.post("/login", sessions::store).middleware(Throttle::per_minute(20).bucket("login"));
         route.get("/forgot-password", forgot_passwords::create);
@@ -29,7 +41,7 @@ pub fn routes(route: &mut Router) {
 
     route.post("/logout", sessions::destroy).middleware(Authenticate);
 
-    route.prefix("/admin").middleware((Authenticate, ensure_active)).group(|route| {
+    route.prefix("/admin").middleware((Authenticate, ensure_active, CacheHeaders::new().no_store())).group(|route| {
         route.get("/", dashboard::show);
 
         route.get("/account", account::show);
@@ -46,7 +58,15 @@ pub fn routes(route: &mut Router) {
         route.delete("/content-types/{content_type}/entries/{entry}", entries::destroy);
 
         route.get("/media", media::index);
-        route.post("/media", media::store).middleware(Throttle::per_minute(30).bucket("uploads"));
+        // Up to 10 files of 20 MB each in one request, above the default 16 MB form limit. That makes each
+        // request worth up to 200 MB, so the hourly cap is what bounds how fast one account can fill the disk.
+        // Receiving the files counts toward the 30-second default timeout, and 200 MB takes minutes to send
+        // over an ordinary connection...
+        route.post("/media", media::store).middleware((
+            Throttle::per_minute(10).and(Limit::per_hour(30)).bucket("uploads"),
+            LimitUploads::megabytes(210),
+            Timeout::after(10.minutes()),
+        ));
         route.delete("/media/{media}", media::destroy);
 
         route.middleware(ensure_role(Role::Admin)).group(|route| {
