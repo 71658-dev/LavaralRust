@@ -31,9 +31,19 @@ struct ActivityRow {
 #[laravel::auth::page(home)]
 pub async fn show(Authenticated(user): Authenticated<User>) -> laravel::Result<View> {
     let content_types = ContentType::query().order_by(ContentType::name.asc()).get().await?;
-    let published = Entry::query().filter(Entry::status.eq(EntryStatus::Published)).count().await?;
-    let drafts = Entry::query().filter(Entry::status.eq(EntryStatus::Draft)).count().await?;
-    let users = if user.is_admin() { Some(User::query().count().await?) } else { None };
+    let published = Entry::query()
+        .filter(Entry::status.eq(EntryStatus::Published))
+        .count()
+        .await?;
+    let drafts = Entry::query()
+        .filter(Entry::status.eq(EntryStatus::Draft))
+        .count()
+        .await?;
+    let users = if user.is_admin() {
+        Some(User::query().count().await?)
+    } else {
+        None
+    };
     let recent_entries = recent_entries(&user).await?;
 
     let logs = if user.is_admin() {
@@ -87,15 +97,24 @@ async fn recent_entries(user: &User) -> laravel::Result<Vec<RecentEntry>> {
 
 async fn activity_rows(logs: Vec<AuditLog>) -> laravel::Result<Vec<ActivityRow>> {
     let user_ids: Vec<i64> = logs.iter().filter_map(|log| log.user_id).collect();
-    let names: HashMap<i64, String> =
-        User::query().filter(User::id.is_in(&user_ids)).get().await?.into_iter().map(|u| (u.id, u.name)).collect();
+    let names: HashMap<i64, String> = User::query()
+        .filter(User::id.is_in(&user_ids))
+        .get()
+        .await?
+        .into_iter()
+        .map(|u| (u.id, u.name))
+        .collect();
 
     Ok(logs
         .into_iter()
         .map(|log| ActivityRow {
             created_at: log.created_at,
-            user: log.user_id.map(|id| names.get(&id).cloned().unwrap_or_else(|| format!("user #{id}"))),
-            subject: log.subject_type.map(|kind| format!("{kind} #{}", log.subject_id.unwrap_or_default())),
+            user: log
+                .user_id
+                .map(|id| names.get(&id).cloned().unwrap_or_else(|| format!("user #{id}"))),
+            subject: log
+                .subject_type
+                .map(|kind| format!("{kind} #{}", log.subject_id.unwrap_or_default())),
             action: log.action,
             detail: log.detail,
             ip: log.ip,

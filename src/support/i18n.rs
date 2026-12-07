@@ -37,7 +37,9 @@ impl Locale {
     }
 
     pub fn from_code(code: &str) -> Option<Locale> {
-        Locale::ALL.into_iter().find(|locale| locale.code().eq_ignore_ascii_case(code))
+        Locale::ALL
+            .into_iter()
+            .find(|locale| locale.code().eq_ignore_ascii_case(code))
     }
 
     /// The public URL of `path` in this language, such as `/zh-TW/content/articles`.
@@ -56,9 +58,14 @@ impl Locale {
 
     /// The reader's saved choice, or else the best match for their browser's languages.
     pub fn preferred(request: &Request) -> Locale {
-        let saved = request.session().ok().and_then(|session| session.get::<Locale>("locale"));
+        let saved = request
+            .session()
+            .ok()
+            .and_then(|session| session.get::<Locale>("locale"));
 
-        saved.or_else(|| request.header("accept-language").and_then(Locale::from_accept_language)).unwrap_or_default()
+        saved
+            .or_else(|| request.header("accept-language").and_then(Locale::from_accept_language))
+            .unwrap_or_default()
     }
 
     fn from_accept_language(header: &str) -> Option<Locale> {
@@ -94,7 +101,13 @@ pub struct LocaleOption {
 }
 
 pub fn options() -> Vec<LocaleOption> {
-    Locale::ALL.into_iter().map(|locale| LocaleOption { code: locale.code(), label: locale.label() }).collect()
+    Locale::ALL
+        .into_iter()
+        .map(|locale| LocaleOption {
+            code: locale.code(),
+            label: locale.label(),
+        })
+        .collect()
 }
 
 /// Translates `text` into `locale`, then fills in `:name` placeholders from `replacements`.
@@ -123,19 +136,25 @@ pub fn translate(locale: Locale, text: &str, replacements: &[(String, String)]) 
 
 /// Adds `__(text, name=value…)` and `locale_url(path, code)` to the templates.
 pub fn register(environment: &mut Environment<'static>) {
-    environment.add_function("__", |state: &State, text: String, kwargs: Kwargs| -> Result<String, Error> {
-        let mut replacements = Vec::new();
-        for name in kwargs.args() {
-            let value: Value = kwargs.get(name)?;
-            replacements.push((name.to_owned(), value.to_string()));
-        }
-        kwargs.assert_all_used()?;
+    environment.add_function(
+        "__",
+        |state: &State, text: String, kwargs: Kwargs| -> Result<String, Error> {
+            let mut replacements = Vec::new();
+            for name in kwargs.args() {
+                let value: Value = kwargs.get(name)?;
+                replacements.push((name.to_owned(), value.to_string()));
+            }
+            kwargs.assert_all_used()?;
 
-        Ok(translate(view_locale(state), &text, &replacements))
-    });
+            Ok(translate(view_locale(state), &text, &replacements))
+        },
+    );
 
     environment.add_function("locale_url", |state: &State, path: String, code: Option<String>| {
-        let locale = code.as_deref().and_then(Locale::from_code).unwrap_or_else(|| view_locale(state));
+        let locale = code
+            .as_deref()
+            .and_then(Locale::from_code)
+            .unwrap_or_else(|| view_locale(state));
         locale.url(&path)
     });
 }
@@ -166,12 +185,17 @@ impl Catalog {
     fn parse(json: &str) -> Self {
         let entries: HashMap<String, String> = serde_json::from_str(json).expect("lang files are valid JSON objects");
 
-        let mut patterns: Vec<Pattern> =
-            entries.iter().filter_map(|(key, value)| Pattern::parse(key, value)).collect();
+        let mut patterns: Vec<Pattern> = entries
+            .iter()
+            .filter_map(|(key, value)| Pattern::parse(key, value))
+            .collect();
         // The most specific pattern wins, so "The selected :attribute is invalid." beats a looser one...
         patterns.sort_by_key(|pattern| std::cmp::Reverse(pattern.literal_len()));
 
-        Self { exact: entries, patterns }
+        Self {
+            exact: entries,
+            patterns,
+        }
     }
 }
 
@@ -194,7 +218,10 @@ impl Pattern {
         while let Some(c) = chars.next() {
             if c == ':' && chars.peek().is_some_and(|next| next.is_ascii_alphabetic()) {
                 let mut name = String::new();
-                while let Some(&next) = chars.peek().filter(|next| next.is_ascii_alphanumeric() || **next == '_') {
+                while let Some(&next) = chars
+                    .peek()
+                    .filter(|next| next.is_ascii_alphanumeric() || **next == '_')
+                {
                     name.push(next);
                     chars.next();
                 }
@@ -213,11 +240,17 @@ impl Pattern {
         parts
             .iter()
             .any(|part| matches!(part, Part::Placeholder(_)))
-            .then(|| Self { parts, translation: translation.to_owned() })
+            .then(|| Self {
+                parts,
+                translation: translation.to_owned(),
+            })
     }
 
     fn literal_len(&self) -> usize {
-        self.parts.iter().map(|part| if let Part::Literal(text) = part { text.len() } else { 0 }).sum()
+        self.parts
+            .iter()
+            .map(|part| if let Part::Literal(text) = part { text.len() } else { 0 })
+            .sum()
     }
 
     fn apply(&self, text: &str, catalog: &Catalog) -> Option<String> {
@@ -264,28 +297,50 @@ mod tests {
     #[test]
     fn translates_exact_text_and_fills_placeholders() {
         assert_eq!(translate(Locale::ZhTw, "Log out", &[]), "登出");
-        assert_eq!(translate(Locale::ZhTw, "Welcome back, :name", &[("name".into(), "Ann".into())]), "歡迎回來，Ann");
-        assert_eq!(translate(Locale::En, "Welcome back, :name", &[("name".into(), "Ann".into())]), "Welcome back, Ann");
+        assert_eq!(
+            translate(Locale::ZhTw, "Welcome back, :name", &[("name".into(), "Ann".into())]),
+            "歡迎回來，Ann"
+        );
+        assert_eq!(
+            translate(Locale::En, "Welcome back, :name", &[("name".into(), "Ann".into())]),
+            "Welcome back, Ann"
+        );
     }
 
     #[test]
     fn translates_framework_messages_through_patterns() {
-        assert_eq!(translate(Locale::ZhTw, "The title field is required.", &[]), "「標題」為必填欄位。");
         assert_eq!(
-            translate(Locale::ZhTw, "The Price field must not be longer than 10 characters.", &[]),
+            translate(Locale::ZhTw, "The title field is required.", &[]),
+            "「標題」為必填欄位。"
+        );
+        assert_eq!(
+            translate(
+                Locale::ZhTw,
+                "The Price field must not be longer than 10 characters.",
+                &[]
+            ),
             "「Price」不可超過 10 個字元。"
         );
     }
 
     #[test]
     fn leaves_unknown_text_alone() {
-        assert_eq!(translate(Locale::ZhTw, "Something nobody translated", &[]), "Something nobody translated");
+        assert_eq!(
+            translate(Locale::ZhTw, "Something nobody translated", &[]),
+            "Something nobody translated"
+        );
     }
 
     #[test]
     fn reads_the_browser_language() {
-        assert_eq!(Locale::from_accept_language("zh-TW,zh;q=0.9,en;q=0.8"), Some(Locale::ZhTw));
-        assert_eq!(Locale::from_accept_language("fr-FR, en;q=0.5, zh;q=0.4"), Some(Locale::En));
+        assert_eq!(
+            Locale::from_accept_language("zh-TW,zh;q=0.9,en;q=0.8"),
+            Some(Locale::ZhTw)
+        );
+        assert_eq!(
+            Locale::from_accept_language("fr-FR, en;q=0.5, zh;q=0.4"),
+            Some(Locale::En)
+        );
         assert_eq!(Locale::from_accept_language("de"), None);
     }
 
@@ -293,6 +348,9 @@ mod tests {
     fn prefixes_urls_outside_the_default_language() {
         assert_eq!(Locale::En.url("/content/articles"), "/content/articles");
         assert_eq!(Locale::ZhTw.url("/"), "/zh-TW");
-        assert_eq!(Locale::ZhTw.url("/content/articles/hello"), "/zh-TW/content/articles/hello");
+        assert_eq!(
+            Locale::ZhTw.url("/content/articles/hello"),
+            "/zh-TW/content/articles/hello"
+        );
     }
 }

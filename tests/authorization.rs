@@ -6,7 +6,10 @@ use laravel::testing::prelude::*;
 async fn authors_cannot_manage_schemas_or_users(app: Application) -> laravel::Result<()> {
     let author = User::factory().create().await?;
 
-    app.get("/admin/content-types").acting_as(&author).await.assert_forbidden();
+    app.get("/admin/content-types")
+        .acting_as(&author)
+        .await
+        .assert_forbidden();
     app.get("/admin/users").acting_as(&author).await.assert_forbidden();
     app.post("/admin/content-types")
         .acting_as(&author)
@@ -31,10 +34,13 @@ async fn authors_cannot_edit_someone_elses_entry(app: Application) -> laravel::R
     let content_type = ContentType::factory().create().await?;
     let entry = create!(Entry::factory() { content_type: &content_type, author_id: Some(other.id) }).await?;
 
-    app.get(&format!("/admin/content-types/{}/entries/{}/edit", content_type.id, entry.id))
-        .acting_as(&author)
-        .await
-        .assert_forbidden();
+    app.get(format!(
+        "/admin/content-types/{}/entries/{}/edit",
+        content_type.id, entry.id
+    ))
+    .acting_as(&author)
+    .await
+    .assert_forbidden();
     Ok(())
 }
 
@@ -57,7 +63,8 @@ async fn authors_cannot_publish_but_editors_can(app: Application) -> laravel::Re
         .await
         .assert_redirect();
 
-    app.assert_database_has("entries", json!({ "slug": "theirs", "status": "published" })).await;
+    app.assert_database_has("entries", json!({ "slug": "theirs", "status": "published" }))
+        .await;
     app.assert_database_missing("entries", json!({ "slug": "mine" })).await;
     Ok(())
 }
@@ -69,7 +76,7 @@ async fn entries_are_only_reachable_through_their_own_type(app: Application) -> 
     let second = ContentType::factory().create().await?;
     let entry = create!(Entry::factory() { content_type: &first }).await?;
 
-    app.get(&format!("/admin/content-types/{}/entries/{}/edit", second.id, entry.id))
+    app.get(format!("/admin/content-types/{}/entries/{}/edit", second.id, entry.id))
         .acting_as(&admin)
         .await
         .assert_not_found();
@@ -87,7 +94,11 @@ async fn the_admin_sidebar_marks_the_current_section_and_hides_admin_links(app: 
         .assert_ok()
         .assert_see_html(r#"href="/admin/media" class="admin-nav-link" aria-current="page""#)
         .assert_see_html(r#"href="/admin/users""#);
-    app.get("/admin/media").acting_as(&author).await.assert_ok().assert_dont_see_html(r#"href="/admin/users""#);
+    app.get("/admin/media")
+        .acting_as(&author)
+        .await
+        .assert_ok()
+        .assert_dont_see_html(r#"href="/admin/users""#);
     Ok(())
 }
 
@@ -99,7 +110,13 @@ async fn the_dashboard_links_recent_entries_only_to_editors_who_may_edit_them(ap
     let entry = create!(Entry::factory() { content_type: &content_type, author_id: Some(admin.id) }).await?;
     let edit_url = format!("/admin/content-types/{}/entries/{}/edit", content_type.id, entry.id);
 
-    app.get("/admin").acting_as(&admin).await.assert_ok().assert_see(&entry.title).assert_see(&edit_url).assert_see("Users");
+    app.get("/admin")
+        .acting_as(&admin)
+        .await
+        .assert_ok()
+        .assert_see(&entry.title)
+        .assert_see(&edit_url)
+        .assert_see("Users");
     app.get("/admin")
         .acting_as(&author)
         .await
@@ -124,7 +141,7 @@ async fn authors_cannot_translate_someone_elses_entry(app: Application) -> larav
     let uri = format!("/admin/content-types/{}/entries", content_type.id);
     let source = draft.id.to_string();
 
-    app.get(&format!("{uri}/create?translation_of={source}&locale=zh-TW"))
+    app.get(format!("{uri}/create?translation_of={source}&locale=zh-TW"))
         .acting_as(&author)
         .await
         .assert_forbidden()
@@ -143,7 +160,7 @@ async fn authors_cannot_translate_someone_elses_entry(app: Application) -> larav
     app.assert_database_count("entries", 1).await;
 
     let own = create!(Entry::factory() { content_type: &content_type, author_id: Some(author.id) }).await?;
-    app.get(&format!("{uri}/create?translation_of={}&locale=zh-TW", own.id))
+    app.get(format!("{uri}/create?translation_of={}&locale=zh-TW", own.id))
         .acting_as(&author)
         .await
         .assert_ok();
@@ -159,22 +176,40 @@ async fn authors_can_open_but_not_change_their_published_entries(app: Applicatio
         create!(Entry::factory().published() { content_type: &content_type, author_id: Some(author.id) }).await?;
     let base = format!("/admin/content-types/{}/entries", content_type.id);
     let uri = format!("{base}/{}", entry.id);
-    let taken_down = [("title", "Taken down"), ("slug", entry.slug.as_str()), ("status", "draft")];
+    let taken_down = [
+        ("title", "Taken down"),
+        ("slug", entry.slug.as_str()),
+        ("status", "draft"),
+    ];
 
-    app.get(&format!("{uri}/edit"))
+    app.get(format!("{uri}/edit"))
         .acting_as(&author)
         .await
         .assert_ok()
         .assert_see("This entry is published, so only an editor can change it.")
         .assert_dont_see_html(">Save</button>")
         .assert_see(&format!("create?translation_of={}&amp;locale=zh-TW", entry.id));
-    app.get(&format!("{base}/create?translation_of={}&locale=zh-TW", entry.id)).acting_as(&author).await.assert_ok();
+    app.get(format!("{base}/create?translation_of={}&locale=zh-TW", entry.id))
+        .acting_as(&author)
+        .await
+        .assert_ok();
 
-    app.put(&uri).acting_as(&author).form(taken_down).await.assert_forbidden();
+    app.put(&uri)
+        .acting_as(&author)
+        .form(taken_down)
+        .await
+        .assert_forbidden();
     app.delete(&uri).acting_as(&author).await.assert_forbidden();
-    app.assert_database_has("entries", json!({ "id": entry.id, "status": "published" })).await;
+    app.assert_database_has("entries", json!({ "id": entry.id, "status": "published" }))
+        .await;
 
-    app.put(&uri).acting_as(&editor).form(taken_down).await.assert_valid(&[]).assert_redirect();
-    app.assert_database_has("entries", json!({ "id": entry.id, "status": "draft" })).await;
+    app.put(&uri)
+        .acting_as(&editor)
+        .form(taken_down)
+        .await
+        .assert_valid(&[])
+        .assert_redirect();
+    app.assert_database_has("entries", json!({ "id": entry.id, "status": "draft" }))
+        .await;
     Ok(())
 }

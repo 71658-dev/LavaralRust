@@ -52,7 +52,10 @@ pub async fn create() -> laravel::Result<View> {
     form(None).await
 }
 
-pub async fn store(Authenticated(user): Authenticated<User>, Valid(form): Valid<ContentTypeForm>) -> laravel::Result<Redirect> {
+pub async fn store(
+    Authenticated(user): Authenticated<User>,
+    Valid(form): Valid<ContentTypeForm>,
+) -> laravel::Result<Redirect> {
     let fields = Json(parse_fields(&form.fields).await?);
     ensure_unique_slug(&form.slug, None).await?;
 
@@ -64,8 +67,14 @@ pub async fn store(Authenticated(user): Authenticated<User>, Valid(form): Valid<
     })
     .await?;
 
-    AuditLog::record(Some(user.id), "content_type.created", Some(("content_type", content_type.id)), None, None)
-        .await?;
+    AuditLog::record(
+        Some(user.id),
+        "content_type.created",
+        Some(("content_type", content_type.id)),
+        None,
+        None,
+    )
+    .await?;
 
     Ok(Redirect::to(format!("/admin/content-types/{}/edit", content_type.id)).with("status", "Content type created."))
 }
@@ -90,8 +99,14 @@ pub async fn update(
     })
     .await?;
 
-    AuditLog::record(Some(user.id), "content_type.updated", Some(("content_type", content_type.id)), None, None)
-        .await?;
+    AuditLog::record(
+        Some(user.id),
+        "content_type.updated",
+        Some(("content_type", content_type.id)),
+        None,
+        None,
+    )
+    .await?;
 
     Ok(Redirect::back().with("status", "Content type saved."))
 }
@@ -99,18 +114,37 @@ pub async fn update(
 pub async fn destroy(content_type: ContentType, Authenticated(user): Authenticated<User>) -> laravel::Result<Redirect> {
     let id = content_type.id;
     content_type.delete().await?;
-    AuditLog::record(Some(user.id), "content_type.deleted", Some(("content_type", id)), None, None).await?;
+    AuditLog::record(
+        Some(user.id),
+        "content_type.deleted",
+        Some(("content_type", id)),
+        None,
+        None,
+    )
+    .await?;
 
     Ok(Redirect::to("/admin/content-types").with("status", "Content type and its entries deleted."))
 }
 
 async fn form(content_type: Option<ContentType>) -> laravel::Result<View> {
     let others = ContentType::query().order_by(ContentType::name.asc()).get().await?;
-    let kinds: Vec<KindOption> = FieldKind::ALL.iter().map(|&value| KindOption { value, label: value.label() }).collect();
+    let kinds: Vec<KindOption> = FieldKind::ALL
+        .iter()
+        .map(|&value| KindOption {
+            value,
+            label: value.label(),
+        })
+        .collect();
 
-    let rows: Vec<FieldDef> = content_type.as_ref().map(|ct| ct.field_defs().to_vec()).unwrap_or_default();
+    let rows: Vec<FieldDef> = content_type
+        .as_ref()
+        .map(|ct| ct.field_defs().to_vec())
+        .unwrap_or_default();
 
-    Ok(view("admin.content_types.form", data! { content_type, rows, kinds, others }))
+    Ok(view(
+        "admin.content_types.form",
+        data! { content_type, rows, kinds, others },
+    ))
 }
 
 async fn ensure_unique_slug(slug: &str, ignore: Option<i64>) -> laravel::Result<()> {
@@ -150,10 +184,16 @@ async fn parse_fields(rows: &[FieldRow]) -> laravel::Result<Vec<FieldDef>> {
 
         let label = row.label.as_deref().map(str::trim).unwrap_or_default();
         if label.is_empty() || label.chars().count() > 100 {
-            errors.add(error_key("label"), "Each field needs a label of at most 100 characters.");
+            errors.add(
+                error_key("label"),
+                "Each field needs a label of at most 100 characters.",
+            );
         }
 
-        let kind = row.kind.as_deref().and_then(|k| serde_json::from_value::<FieldKind>(k.into()).ok());
+        let kind = row
+            .kind
+            .as_deref()
+            .and_then(|k| serde_json::from_value::<FieldKind>(k.into()).ok());
         let Some(kind) = kind else {
             errors.add(error_key("kind"), "Choose a field type.");
             continue;
@@ -189,7 +229,10 @@ async fn parse_fields(rows: &[FieldRow]) -> laravel::Result<Vec<FieldDef>> {
             match row.target_type_id.as_deref().and_then(|t| t.parse::<i64>().ok()) {
                 Some(id) if ContentType::find(id).await?.is_some() => target_type_id = Some(id),
                 _ => {
-                    errors.add(error_key("target_type_id"), "Choose which content type this field links to.");
+                    errors.add(
+                        error_key("target_type_id"),
+                        "Choose which content type this field links to.",
+                    );
                 }
             }
         }

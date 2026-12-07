@@ -6,7 +6,9 @@ use crate::models::{ContentType, Entry};
 use crate::support::i18n::Locale;
 
 pub async fn show(Params(slug): Params<String>) -> laravel::Result<View> {
-    let content_type = ContentType::first_where(ContentType::slug.eq(&slug)).await?.or_abort(404)?;
+    let content_type = ContentType::first_where(ContentType::slug.eq(&slug))
+        .await?
+        .or_abort(404)?;
     let locale = Locale::current();
 
     let entries = Entry::query()

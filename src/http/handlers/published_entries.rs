@@ -27,7 +27,9 @@ impl From<&Entry> for EntryCard {
 
         Self {
             title: entry.title.clone(),
-            url: entry.locale.url(&format!("/content/{}/{}", content_type.slug, entry.slug)),
+            url: entry
+                .locale
+                .url(&format!("/content/{}/{}", content_type.slug, entry.slug)),
             type_name: content_type.name.clone(),
             type_url: entry.locale.url(&format!("/content/{}", content_type.slug)),
             published_at: entry.published_at,
@@ -48,7 +50,14 @@ pub struct Alternate {
 
 impl Alternate {
     pub fn all(url: impl Fn(Locale) -> String) -> Vec<Alternate> {
-        Locale::ALL.into_iter().map(|locale| Alternate { code: locale.code(), label: locale.label(), url: url(locale) }).collect()
+        Locale::ALL
+            .into_iter()
+            .map(|locale| Alternate {
+                code: locale.code(),
+                label: locale.label(),
+                url: url(locale),
+            })
+            .collect()
     }
 }
 
@@ -64,7 +73,9 @@ pub struct RenderedField {
 }
 
 pub async fn show(Params((type_slug, slug)): Params<(String, String)>) -> laravel::Result<View> {
-    let content_type = ContentType::first_where(ContentType::slug.eq(&type_slug)).await?.or_abort(404)?;
+    let content_type = ContentType::first_where(ContentType::slug.eq(&type_slug))
+        .await?
+        .or_abort(404)?;
 
     let locale = Locale::current();
 
@@ -77,8 +88,12 @@ pub async fn show(Params((type_slug, slug)): Params<(String, String)>) -> larave
     .await?
     .or_abort(404)?;
 
-    let translations: Vec<Entry> =
-        entry.translations().await?.into_iter().filter(|t| t.status == EntryStatus::Published).collect();
+    let translations: Vec<Entry> = entry
+        .translations()
+        .await?
+        .into_iter()
+        .filter(|t| t.status == EntryStatus::Published)
+        .collect();
     let alternates = Alternate::all(|other| match translations.iter().find(|t| t.locale == other) {
         Some(translation) => other.url(&format!("/content/{}/{}", content_type.slug, translation.slug)),
         None if other == locale => other.url(&format!("/content/{}/{}", content_type.slug, entry.slug)),
@@ -94,11 +109,18 @@ pub async fn show(Params((type_slug, slug)): Params<(String, String)>) -> larave
     }
 
     let custom = format!("content.{}", content_type.slug);
-    let template = if view::exists(&custom) { custom } else { "content.default".to_string() };
+    let template = if view::exists(&custom) {
+        custom
+    } else {
+        "content.default".to_string()
+    };
 
     let read_next = read_next(&entry).await?.as_ref().map(EntryCard::from);
 
-    Ok(view(&template, data! { content_type, entry, fields, alternates, read_next }))
+    Ok(view(
+        &template,
+        data! { content_type, entry, fields, alternates, read_next },
+    ))
 }
 
 /// The entry published just before this one in the same language, or the newest other one when this is the oldest.
@@ -117,7 +139,12 @@ async fn read_next(entry: &Entry) -> laravel::Result<Option<Entry>> {
         }
     }
 
-    Entry::query().filter(others).with(Entry::content_type).order_by(Entry::published_at.desc()).first().await
+    Entry::query()
+        .filter(others)
+        .with(Entry::content_type)
+        .order_by(Entry::published_at.desc())
+        .first()
+        .await
 }
 
 async fn render(def: &FieldDef, value: Option<&Value>, locale: Locale) -> laravel::Result<Option<RenderedField>> {
@@ -178,7 +205,11 @@ async fn render(def: &FieldDef, value: Option<&Value>, locale: Locale) -> larave
 
 /// The linked entry in the reader's language when it has been translated, else as it was linked...
 async fn related_entry(id: i64, locale: Locale) -> laravel::Result<Option<Entry>> {
-    let Some(target) = Entry::query().filter(Entry::id.eq(id) & Entry::is_published()).with(Entry::content_type).first().await?
+    let Some(target) = Entry::query()
+        .filter(Entry::id.eq(id) & Entry::is_published())
+        .with(Entry::content_type)
+        .first()
+        .await?
     else {
         return Ok(None);
     };
@@ -187,7 +218,9 @@ async fn related_entry(id: i64, locale: Locale) -> laravel::Result<Option<Entry>
     }
 
     let translated = Entry::query()
-        .filter(Entry::translation_group.eq(target.translation_group) & Entry::locale.eq(locale) & Entry::is_published())
+        .filter(
+            Entry::translation_group.eq(target.translation_group) & Entry::locale.eq(locale) & Entry::is_published(),
+        )
         .with(Entry::content_type)
         .first()
         .await?;

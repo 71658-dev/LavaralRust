@@ -16,14 +16,21 @@ pub async fn validate(defs: &[FieldDef], input: &FieldInput) -> laravel::Result<
     let mut errors = InvalidInput::new();
 
     for def in defs {
-        let raw = input.get(&def.key).and_then(|v| v.as_deref()).map(str::trim).filter(|v| !v.is_empty());
+        let raw = input
+            .get(&def.key)
+            .and_then(|v| v.as_deref())
+            .map(str::trim)
+            .filter(|v| !v.is_empty());
 
         match parse(def, raw).await? {
             Ok(Some(value)) => {
                 data.insert(def.key.clone(), value);
             }
             Ok(None) if def.required && def.kind != FieldKind::Boolean => {
-                errors.add(format!("fields.{}", def.key), format!("The {} field is required.", def.label));
+                errors.add(
+                    format!("fields.{}", def.key),
+                    format!("The {} field is required.", def.label),
+                );
             }
             Ok(None) => {}
             Err(message) => {
@@ -32,7 +39,11 @@ pub async fn validate(defs: &[FieldDef], input: &FieldInput) -> laravel::Result<
         }
     }
 
-    Ok(if errors.is_empty() { Ok(Value::Object(data)) } else { Err(errors) })
+    Ok(if errors.is_empty() {
+        Ok(Value::Object(data))
+    } else {
+        Err(errors)
+    })
 }
 
 /// Copies over the stored values of fields the content type no longer has. Removing a field only hides it,
@@ -64,7 +75,9 @@ async fn parse(def: &FieldDef, raw: Option<&str>) -> laravel::Result<Result<Opti
     if let Some(max) = def.max_length
         && raw.chars().count() > max as usize
     {
-        return Ok(Err(format!("The {label} field must not be longer than {max} characters.")));
+        return Ok(Err(format!(
+            "The {label} field must not be longer than {max} characters."
+        )));
     }
 
     let value = match def.kind {
@@ -113,7 +126,11 @@ fn number(raw: &str) -> Option<Value> {
         return Some(Value::from(int));
     }
 
-    raw.parse::<f64>().ok().filter(|n| n.is_finite()).and_then(serde_json::Number::from_f64).map(Value::Number)
+    raw.parse::<f64>()
+        .ok()
+        .filter(|n| n.is_finite())
+        .and_then(serde_json::Number::from_f64)
+        .map(Value::Number)
 }
 
 fn is_email(raw: &str) -> bool {
@@ -126,7 +143,9 @@ fn is_email(raw: &str) -> bool {
         && domain.contains('.')
         && !domain.starts_with('.')
         && !domain.ends_with('.')
-        && !raw.chars().any(|c| c.is_whitespace() || c == '<' || c == '>' || c == '"')
+        && !raw
+            .chars()
+            .any(|c| c.is_whitespace() || c == '<' || c == '>' || c == '"')
         && !domain.contains('@')
 }
 
@@ -137,7 +156,9 @@ pub fn is_web_url(raw: &str) -> bool {
 
     raw.len() <= 2_048
         && rest.is_some_and(|rest| !rest.is_empty() && !rest.starts_with('/'))
-        && !raw.chars().any(|c| c.is_whitespace() || c.is_control() || c == '"' || c == '<' || c == '>')
+        && !raw
+            .chars()
+            .any(|c| c.is_whitespace() || c.is_control() || c == '"' || c == '<' || c == '>')
 }
 
 async fn media(raw: &str, label: &str) -> laravel::Result<Result<Option<Value>, String>> {
@@ -165,7 +186,11 @@ async fn relation(raw: &str, def: &FieldDef) -> laravel::Result<Result<Option<Va
         query = query.filter(Entry::content_type_id.eq(target));
     }
 
-    Ok(if query.exists().await? { Ok(Some(Value::from(id))) } else { Err(invalid()) })
+    Ok(if query.exists().await? {
+        Ok(Some(Value::from(id)))
+    } else {
+        Err(invalid())
+    })
 }
 
 #[cfg(test)]
@@ -192,9 +217,17 @@ mod tests {
             (FieldKind::Number, "42", Some(Value::from(42))),
             (FieldKind::Number, "4.5", Some(Value::from(4.5))),
             (FieldKind::Date, "2026-12-03", Some(Value::from("2026-12-03"))),
-            (FieldKind::Datetime, "2026-12-03T10:30", Some(Value::from("2026-12-03T10:30"))),
+            (
+                FieldKind::Datetime,
+                "2026-12-03T10:30",
+                Some(Value::from("2026-12-03T10:30")),
+            ),
             (FieldKind::Email, "A@Example.com", Some(Value::from("a@example.com"))),
-            (FieldKind::Url, "https://example.com/x", Some(Value::from("https://example.com/x"))),
+            (
+                FieldKind::Url,
+                "https://example.com/x",
+                Some(Value::from("https://example.com/x")),
+            ),
             (FieldKind::Select, "red", Some(Value::from("red"))),
             (FieldKind::Boolean, "1", Some(Value::Bool(true))),
         ];
@@ -217,13 +250,19 @@ mod tests {
         ];
 
         for (kind, raw) in cases {
-            assert!(parse(&def(kind), Some(raw)).await.unwrap().is_err(), "{kind:?} accepted {raw}");
+            assert!(
+                parse(&def(kind), Some(raw)).await.unwrap().is_err(),
+                "{kind:?} accepted {raw}"
+            );
         }
     }
 
     #[tokio::test]
     async fn unchecked_boolean_is_false() {
-        assert_eq!(parse(&def(FieldKind::Boolean), None).await.unwrap(), Ok(Some(Value::Bool(false))));
+        assert_eq!(
+            parse(&def(FieldKind::Boolean), None).await.unwrap(),
+            Ok(Some(Value::Bool(false)))
+        );
     }
 
     #[tokio::test]
@@ -242,7 +281,11 @@ mod tests {
         let input: FieldInput = [("f".to_string(), None), ("evil".to_string(), Some("x".into()))].into();
         assert!(validate(&[required.clone()], &input).await.unwrap().is_err());
 
-        let input: FieldInput = [("f".to_string(), Some("ok".into())), ("evil".to_string(), Some("x".into()))].into();
+        let input: FieldInput = [
+            ("f".to_string(), Some("ok".into())),
+            ("evil".to_string(), Some("x".into())),
+        ]
+        .into();
         let data = validate(&[required], &input).await.unwrap().unwrap();
         assert_eq!(data, serde_json::json!({ "f": "ok" }));
     }

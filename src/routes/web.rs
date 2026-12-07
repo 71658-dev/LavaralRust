@@ -14,7 +14,11 @@ use crate::support::i18n::Locale;
 
 pub fn routes(route: &mut Router) {
     for locale in Locale::ALL {
-        let prefix = if locale == Locale::DEFAULT { String::new() } else { format!("/{}", locale.code()) };
+        let prefix = if locale == Locale::DEFAULT {
+            String::new()
+        } else {
+            format!("/{}", locale.code())
+        };
 
         route.prefix(&prefix).middleware(public_locale(locale)).group(|route| {
             route.get("/", home::index);
@@ -26,64 +30,73 @@ pub fn routes(route: &mut Router) {
     route.put("/locale", locale::update);
 
     // Sign-in pages and the admin carry tokens and private data, so browsers mustn't keep a copy...
-    route.middleware((RedirectIfAuthenticated, CacheHeaders::new().no_store())).group(|route| {
-        route.get("/login", sessions::create);
-        route.post("/login", sessions::store).middleware(Throttle::per_minute(20).bucket("login"));
-        route.get("/forgot-password", forgot_passwords::create);
-        route
-            .post("/forgot-password", forgot_passwords::store)
-            .middleware(Throttle::per_minute(5).bucket("forgot-password"));
-        route.get("/reset-password/{token}", password_resets::edit);
-        route
-            .post("/reset-password", password_resets::update)
-            .middleware(Throttle::per_minute(10).bucket("reset-password"));
-    });
+    route
+        .middleware((RedirectIfAuthenticated, CacheHeaders::new().no_store()))
+        .group(|route| {
+            route.get("/login", sessions::create);
+            route
+                .post("/login", sessions::store)
+                .middleware(Throttle::per_minute(20).bucket("login"));
+            route.get("/forgot-password", forgot_passwords::create);
+            route
+                .post("/forgot-password", forgot_passwords::store)
+                .middleware(Throttle::per_minute(5).bucket("forgot-password"));
+            route.get("/reset-password/{token}", password_resets::edit);
+            route
+                .post("/reset-password", password_resets::update)
+                .middleware(Throttle::per_minute(10).bucket("reset-password"));
+        });
 
     route.post("/logout", sessions::destroy).middleware(Authenticate);
 
-    route.prefix("/admin").middleware((Authenticate, ensure_active, CacheHeaders::new().no_store())).group(|route| {
-        route.get("/", dashboard::show);
+    route
+        .prefix("/admin")
+        .middleware((Authenticate, ensure_active, CacheHeaders::new().no_store()))
+        .group(|route| {
+            route.get("/", dashboard::show);
 
-        route.get("/account", account::show);
-        route.put("/account/password", account::update).middleware(Throttle::per_minute(10).bucket("password"));
-        route
-            .delete("/account/sessions", other_sessions::destroy)
-            .middleware(Throttle::per_minute(10).bucket("other-sessions"));
+            route.get("/account", account::show);
+            route
+                .put("/account/password", account::update)
+                .middleware(Throttle::per_minute(10).bucket("password"));
+            route
+                .delete("/account/sessions", other_sessions::destroy)
+                .middleware(Throttle::per_minute(10).bucket("other-sessions"));
 
-        route.get("/content-types/{content_type}/entries", entries::index);
-        route.get("/content-types/{content_type}/entries/create", entries::create);
-        route.post("/content-types/{content_type}/entries", entries::store);
-        route.get("/content-types/{content_type}/entries/{entry}/edit", entries::edit);
-        route.put("/content-types/{content_type}/entries/{entry}", entries::update);
-        route.delete("/content-types/{content_type}/entries/{entry}", entries::destroy);
+            route.get("/content-types/{content_type}/entries", entries::index);
+            route.get("/content-types/{content_type}/entries/create", entries::create);
+            route.post("/content-types/{content_type}/entries", entries::store);
+            route.get("/content-types/{content_type}/entries/{entry}/edit", entries::edit);
+            route.put("/content-types/{content_type}/entries/{entry}", entries::update);
+            route.delete("/content-types/{content_type}/entries/{entry}", entries::destroy);
 
-        route.get("/media", media::index);
-        // Up to 10 files of 20 MB each in one request, above the default 16 MB form limit. That makes each
-        // request worth up to 200 MB, so the hourly cap is what bounds how fast one account can fill the disk.
-        // Receiving the files counts toward the 30-second default timeout, and 200 MB takes minutes to send
-        // over an ordinary connection...
-        route.post("/media", media::store).middleware((
-            Throttle::per_minute(10).and(Limit::per_hour(30)).bucket("uploads"),
-            LimitUploads::megabytes(210),
-            Timeout::after(10.minutes()),
-        ));
-        route.delete("/media/{media}", media::destroy);
+            route.get("/media", media::index);
+            // Up to 10 files of 20 MB each in one request, above the default 16 MB form limit. That makes each
+            // request worth up to 200 MB, so the hourly cap is what bounds how fast one account can fill the disk.
+            // Receiving the files counts toward the 30-second default timeout, and 200 MB takes minutes to send
+            // over an ordinary connection...
+            route.post("/media", media::store).middleware((
+                Throttle::per_minute(10).and(Limit::per_hour(30)).bucket("uploads"),
+                LimitUploads::megabytes(210),
+                Timeout::after(10.minutes()),
+            ));
+            route.delete("/media/{media}", media::destroy);
 
-        route.middleware(ensure_role(Role::Admin)).group(|route| {
-            route.get("/content-types", content_types::index);
-            route.get("/content-types/create", content_types::create);
-            route.post("/content-types", content_types::store);
-            route.get("/content-types/{content_type}/edit", content_types::edit);
-            route.put("/content-types/{content_type}", content_types::update);
-            route.delete("/content-types/{content_type}", content_types::destroy);
+            route.middleware(ensure_role(Role::Admin)).group(|route| {
+                route.get("/content-types", content_types::index);
+                route.get("/content-types/create", content_types::create);
+                route.post("/content-types", content_types::store);
+                route.get("/content-types/{content_type}/edit", content_types::edit);
+                route.put("/content-types/{content_type}", content_types::update);
+                route.delete("/content-types/{content_type}", content_types::destroy);
 
-            route.get("/users", users::index);
-            route.get("/users/create", users::create);
-            route.post("/users", users::store);
-            route.get("/users/{user}/edit", users::edit);
-            route.put("/users/{user}", users::update);
+                route.get("/users", users::index);
+                route.get("/users/create", users::create);
+                route.post("/users", users::store);
+                route.get("/users/{user}/edit", users::edit);
+                route.put("/users/{user}", users::update);
+            });
         });
-    });
 
     route.fallback(async || laravel::abort(404));
 }

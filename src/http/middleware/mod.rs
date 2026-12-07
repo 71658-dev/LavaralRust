@@ -54,7 +54,9 @@ pub async fn ensure_active(auth: Auth<User>, request: Request, next: Next) -> la
         auth.logout().await?;
         AuditLog::record(Some(user.id), "logout.deactivated", None, ip, None).await?;
 
-        return Ok(Redirect::to("/login").with("status", "Your account has been deactivated.").into_response());
+        return Ok(Redirect::to("/login")
+            .with("status", "Your account has been deactivated.")
+            .into_response());
     }
 
     Ok(next.run(request).await)
@@ -63,7 +65,10 @@ pub async fn ensure_active(auth: Auth<User>, request: Request, next: Next) -> la
 /// Restricts a route group to one role. Admins pass every role check...
 #[middleware]
 pub async fn ensure_role(auth: Auth<User>, request: Request, next: Next, role: Role) -> laravel::Result<Response> {
-    let allowed = auth.user().await?.is_some_and(|user| user.is_active && (user.role == role || user.is_admin()));
+    let allowed = auth
+        .user()
+        .await?
+        .is_some_and(|user| user.is_active && (user.role == role || user.is_admin()));
     laravel::abort_unless(allowed, 403)?;
 
     Ok(next.run(request).await)

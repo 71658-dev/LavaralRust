@@ -1,7 +1,7 @@
 use app::models::{ContentType, FieldDef, FieldKind, Media, User};
 use laravel::db::Json;
-use laravel::model::create;
 use laravel::http::client::Attachment;
+use laravel::model::create;
 use laravel::storage;
 use laravel::testing::prelude::*;
 use laravel::time::ToSpan;
@@ -41,7 +41,10 @@ async fn non_images_are_rejected(app: Application) -> laravel::Result<()> {
     app.post("/admin/media")
         .acting_as(&user)
         .attach("files[]", Attachment::fake_image("fine.png", 10, 10))
-        .attach("files[]", Attachment::from_data(b"<svg onload=alert(1)></svg>".to_vec(), "x.svg"))
+        .attach(
+            "files[]",
+            Attachment::from_data(b"<svg onload=alert(1)></svg>".to_vec(), "x.svg"),
+        )
         .await
         .assert_invalid(&["files.1"]);
 
@@ -103,7 +106,11 @@ async fn the_library_can_be_searched_by_file_name(app: Application) -> laravel::
         .assert_ok()
         .assert_see("harbour-sunset.png")
         .assert_dont_see("team-photo.png");
-    app.get("/admin/media?search=nothing").acting_as(&user).await.assert_ok().assert_see("No files match");
+    app.get("/admin/media?search=nothing")
+        .acting_as(&user)
+        .await
+        .assert_ok()
+        .assert_see("No files match");
     Ok(())
 }
 
@@ -114,7 +121,10 @@ async fn documents_upload_and_show_their_type_icon(app: Application) -> laravel:
 
     app.post("/admin/media")
         .acting_as(&user)
-        .attach("files[]", Attachment::from_data(b"%PDF-1.4\n%fake\n".to_vec(), "Annual report.pdf"))
+        .attach(
+            "files[]",
+            Attachment::from_data(b"%PDF-1.4\n%fake\n".to_vec(), "Annual report.pdf"),
+        )
         .await
         .assert_valid(&[]);
 
@@ -138,7 +148,10 @@ async fn files_a_browser_would_run_are_rejected(app: Application) -> laravel::Re
 
     app.post("/admin/media")
         .acting_as(&user)
-        .attach("files[]", Attachment::from_data(b"<html><script>alert(1)</script></html>".to_vec(), "page.pdf"))
+        .attach(
+            "files[]",
+            Attachment::from_data(b"<html><script>alert(1)</script></html>".to_vec(), "page.pdf"),
+        )
         .await
         .assert_invalid(&["files.0"]);
 
@@ -164,25 +177,50 @@ async fn image_fields_only_accept_images(app: Application) -> laravel::Result<()
 
     app.post("/admin/media")
         .acting_as(&admin)
-        .attach("files[]", Attachment::from_data(b"%PDF-1.4\n%fake\n".to_vec(), "report.pdf"))
+        .attach(
+            "files[]",
+            Attachment::from_data(b"%PDF-1.4\n%fake\n".to_vec(), "report.pdf"),
+        )
         .attach("files[]", Attachment::fake_image("photo.png", 10, 10))
         .await
         .assert_valid(&[]);
-    let pdf = Media::query().filter(Media::mime.eq("application/pdf")).first().await?.expect("pdf stored");
-    let photo = Media::query().filter(Media::mime.eq("image/png")).first().await?.expect("image stored");
+    let pdf = Media::query()
+        .filter(Media::mime.eq("application/pdf"))
+        .first()
+        .await?
+        .expect("pdf stored");
+    let photo = Media::query()
+        .filter(Media::mime.eq("image/png"))
+        .first()
+        .await?
+        .expect("image stored");
 
     let entries = format!("/admin/content-types/{}/entries", content_type.id);
-    app.get(&format!("{entries}/create"))
+    app.get(format!("{entries}/create"))
         .acting_as(&admin)
         .await
         .assert_ok()
         .assert_see("photo.png")
         .assert_dont_see("report.pdf");
     let pdf_id = pdf.id.to_string();
-    let entry = [("title", "With a PDF"), ("slug", "with-pdf"), ("status", "draft"), ("fields[cover]", pdf_id.as_str())];
-    app.post(&entries).acting_as(&admin).form(entry).await.assert_invalid(&["fields.cover"]);
+    let entry = [
+        ("title", "With a PDF"),
+        ("slug", "with-pdf"),
+        ("status", "draft"),
+        ("fields[cover]", pdf_id.as_str()),
+    ];
+    app.post(&entries)
+        .acting_as(&admin)
+        .form(entry)
+        .await
+        .assert_invalid(&["fields.cover"]);
     let photo_id = photo.id.to_string();
-    let entry = [("title", "With a photo"), ("slug", "with-photo"), ("status", "draft"), ("fields[cover]", photo_id.as_str())];
+    let entry = [
+        ("title", "With a photo"),
+        ("slug", "with-photo"),
+        ("status", "draft"),
+        ("fields[cover]", photo_id.as_str()),
+    ];
     app.post(&entries).acting_as(&admin).form(entry).await.assert_valid(&[]);
     Ok(())
 }
@@ -192,7 +230,11 @@ async fn audio_and_video_can_be_played_from_the_library(app: Application) -> lar
     let _disk = storage::fake("public")?;
     let user = User::factory().create().await?;
     let mp3 = [b"ID3\x03\x00\x00\x00\x00\x00\x0f".as_slice(), &[0u8; 64]].concat();
-    let mp4 = [b"\x00\x00\x00\x18ftypmp42\x00\x00\x00\x00mp42isom".as_slice(), &[0u8; 64]].concat();
+    let mp4 = [
+        b"\x00\x00\x00\x18ftypmp42\x00\x00\x00\x00mp42isom".as_slice(),
+        &[0u8; 64],
+    ]
+    .concat();
 
     app.post("/admin/media")
         .acting_as(&user)

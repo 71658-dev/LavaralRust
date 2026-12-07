@@ -54,7 +54,12 @@ impl Entry {
 
     /// A text value from the entry's custom fields, such as its `summary`; blank counts as missing.
     pub fn text(&self, key: &str) -> Option<String> {
-        self.data.get(key).and_then(|value| value.as_str()).map(str::trim).filter(|text| !text.is_empty()).map(String::from)
+        self.data
+            .get(key)
+            .and_then(|value| value.as_str())
+            .map(str::trim)
+            .filter(|text| !text.is_empty())
+            .map(String::from)
     }
 
     pub fn is_owned_by(&self, user: &User) -> bool {

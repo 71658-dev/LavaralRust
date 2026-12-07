@@ -25,7 +25,9 @@ async fn product_type(app: &Application, admin: &User) -> laravel::Result<Conten
         .assert_valid(&[])
         .assert_redirect();
 
-    Ok(ContentType::first_where(ContentType::slug.eq("products")).await?.expect("content type was created"))
+    Ok(ContentType::first_where(ContentType::slug.eq("products"))
+        .await?
+        .expect("content type was created"))
 }
 
 #[laravel::test]
@@ -74,13 +76,24 @@ async fn entries_are_validated_against_their_schema(app: Application) -> laravel
 
     app.post(&uri)
         .acting_as(&admin)
-        .form([("title", "Lamp"), ("slug", "lamp"), ("status", "draft"), ("fields[price]", "cheap"), ("fields[colour]", "green")])
+        .form([
+            ("title", "Lamp"),
+            ("slug", "lamp"),
+            ("status", "draft"),
+            ("fields[price]", "cheap"),
+            ("fields[colour]", "green"),
+        ])
         .await
         .assert_invalid(&["fields.price", "fields.colour"]);
 
     app.post(&uri)
         .acting_as(&admin)
-        .form([("title", "Lamp"), ("slug", "lamp"), ("status", "draft"), ("fields[colour]", "red")])
+        .form([
+            ("title", "Lamp"),
+            ("slug", "lamp"),
+            ("status", "draft"),
+            ("fields[colour]", "red"),
+        ])
         .await
         .assert_invalid(&["fields.price"]);
 
@@ -98,7 +111,9 @@ async fn entries_are_validated_against_their_schema(app: Application) -> laravel
         .assert_valid(&[])
         .assert_redirect();
 
-    let entry = Entry::first_where(Entry::slug.eq("lamp")).await?.expect("entry was created");
+    let entry = Entry::first_where(Entry::slug.eq("lamp"))
+        .await?
+        .expect("entry was created");
     assert_eq!(entry.data, json!({ "price": 19.99, "colour": "red" }));
     assert_eq!(entry.status, EntryStatus::Draft);
     assert_eq!(entry.author_id, Some(admin.id));
@@ -112,13 +127,13 @@ async fn slugs_are_unique_per_type(app: Application) -> laravel::Result<()> {
     let second = ContentType::factory().create().await?;
     create!(Entry::factory() { content_type: &first, slug: "taken" }).await?;
 
-    app.post(&format!("/admin/content-types/{}/entries", first.id))
+    app.post(format!("/admin/content-types/{}/entries", first.id))
         .acting_as(&admin)
         .form([("title", "Again"), ("slug", "taken"), ("status", "draft")])
         .await
         .assert_invalid(&["slug"]);
 
-    app.post(&format!("/admin/content-types/{}/entries", second.id))
+    app.post(format!("/admin/content-types/{}/entries", second.id))
         .acting_as(&admin)
         .form([("title", "Elsewhere"), ("slug", "taken"), ("status", "draft")])
         .await
@@ -165,8 +180,15 @@ async fn drafts_are_hidden_and_published_entries_render_safely(app: Application)
         .assert_dont_see("<script>alert")
         .assert_see("42");
 
-    app.get("/").await.assert_ok().assert_see("/content/products/shown").assert_dont_see("/content/products/hidden");
-    app.get("/content/products").await.assert_ok().assert_see("/content/products/shown");
+    app.get("/")
+        .await
+        .assert_ok()
+        .assert_see("/content/products/shown")
+        .assert_dont_see("/content/products/hidden");
+    app.get("/content/products")
+        .await
+        .assert_ok()
+        .assert_see("/content/products/shown");
     Ok(())
 }
 
@@ -175,15 +197,22 @@ async fn the_entry_form_renders_every_field_kind(app: Application) -> laravel::R
     let admin = User::factory().admin().create().await?;
     let products = product_type(&app, &admin).await?;
 
-    app.get(&format!("/admin/content-types/{}/entries/create", products.id))
+    app.get(format!("/admin/content-types/{}/entries/create", products.id))
         .acting_as(&admin)
         .await
         .assert_ok()
         .assert_see("fields[price]")
         .assert_see("fields[colour]");
 
-    app.get(&format!("/admin/content-types/{}/edit", products.id)).acting_as(&admin).await.assert_ok();
-    app.get("/admin").acting_as(&admin).await.assert_ok().assert_see("Product");
+    app.get(format!("/admin/content-types/{}/edit", products.id))
+        .acting_as(&admin)
+        .await
+        .assert_ok();
+    app.get("/admin")
+        .acting_as(&admin)
+        .await
+        .assert_ok()
+        .assert_see("Product");
     Ok(())
 }
 
@@ -197,21 +226,36 @@ async fn saving_keeps_the_values_of_removed_fields(app: Application) -> laravel:
     })
     .await?;
 
-    app.put(&format!("/admin/content-types/{}/entries/{}", products.id, entry.id))
+    app.put(format!("/admin/content-types/{}/entries/{}", products.id, entry.id))
         .acting_as(&admin)
-        .form([("title", "Renamed"), ("slug", entry.slug.as_str()), ("status", "draft"), ("fields[price]", "7")])
+        .form([
+            ("title", "Renamed"),
+            ("slug", entry.slug.as_str()),
+            ("status", "draft"),
+            ("fields[price]", "7"),
+        ])
         .await
         .assert_valid(&[])
         .assert_redirect();
 
     let saved = Entry::find(entry.id).await?.expect("entry still exists");
-    assert_eq!(saved.data, json!({ "price": 7, "subtitle": "From a field that was removed" }));
+    assert_eq!(
+        saved.data,
+        json!({ "price": 7, "subtitle": "From a field that was removed" })
+    );
     Ok(())
 }
 
 async fn image(name: &str) -> laravel::Result<Media> {
     let path = format!("media/{name}");
-    create!(Media { path, original_name: name, mime: "image/png", size: 100, uploaded_by: None }).await
+    create!(Media {
+        path,
+        original_name: name,
+        mime: "image/png",
+        size: 100,
+        uploaded_by: None
+    })
+    .await
 }
 
 #[laravel::test]
@@ -235,10 +279,16 @@ async fn the_image_picker_keeps_an_older_image_the_entry_uses(app: Application) 
     let entry = create!(Entry::factory() { content_type: &content_type, data: json!({ "cover": oldest.id }) }).await?;
 
     // The picker lists the newest 200 images, so without the entry's own image it would save as empty
-    app.get(&format!("/admin/content-types/{}/entries/{}/edit", content_type.id, entry.id))
-        .acting_as(&admin)
-        .await
-        .assert_ok()
-        .assert_see_html(&format!(r#"<option value="{}" selected>oldest.png</option>"#, oldest.id));
+    app.get(format!(
+        "/admin/content-types/{}/entries/{}/edit",
+        content_type.id, entry.id
+    ))
+    .acting_as(&admin)
+    .await
+    .assert_ok()
+    .assert_see_html(&format!(
+        r#"<option value="{}" selected>oldest.png</option>"#,
+        oldest.id
+    ));
     Ok(())
 }

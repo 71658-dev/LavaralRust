@@ -7,7 +7,11 @@ use crate::models::{ContentType, Entry, EntryStatus, FieldDef, FieldKind};
 /// Creates a demo "Article" content type with two entries. Admin accounts come from `cms:create-admin`...
 #[seeder(default, without_events)]
 pub async fn database() -> laravel::Result<()> {
-    if ContentType::query().filter(ContentType::slug.eq("articles")).exists().await? {
+    if ContentType::query()
+        .filter(ContentType::slug.eq("articles"))
+        .exists()
+        .await?
+    {
         return Ok(());
     }
 

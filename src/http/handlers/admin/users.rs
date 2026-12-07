@@ -36,7 +36,11 @@ pub struct UserChanges {
 }
 
 pub async fn index() -> laravel::Result<View> {
-    let users = User::query().order_by(User::name.asc()).order_by(User::id.asc()).paginate(25).await?;
+    let users = User::query()
+        .order_by(User::name.asc())
+        .order_by(User::id.asc())
+        .paginate(25)
+        .await?;
 
     Ok(view("admin.users.index", data! { users }))
 }
@@ -45,7 +49,10 @@ pub async fn create() -> View {
     view("admin.users.form", data! { user => None::<User>, roles => Role::ALL })
 }
 
-pub async fn store(Authenticated(admin): Authenticated<User>, Valid(form): Valid<NewUser>) -> laravel::Result<Redirect> {
+pub async fn store(
+    Authenticated(admin): Authenticated<User>,
+    Valid(form): Valid<NewUser>,
+) -> laravel::Result<Redirect> {
     let user = create!(User {
         name: &form.name,
         email: &form.email,

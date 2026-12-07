@@ -46,7 +46,10 @@ pub async fn store(auth: Auth<User>, login: ValidRequest<Login>) -> laravel::Res
 
     rate_limit::clear(&key).await?;
     auth.login(&user).remember(login.remember).await?;
-    update!(user { last_login_at: laravel::now() }).await?;
+    update!(user {
+        last_login_at: laravel::now()
+    })
+    .await?;
     AuditLog::record(Some(user.id), "login", None, Some(ip), None).await?;
 
     Ok(Redirect::intended(dashboard::show, ()))

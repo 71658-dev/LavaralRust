@@ -47,9 +47,17 @@ struct MediaRow {
     can_delete: bool,
 }
 
-pub async fn index(Authenticated(user): Authenticated<User>, Query(filters): Query<MediaFilters>) -> laravel::Result<View> {
+pub async fn index(
+    Authenticated(user): Authenticated<User>,
+    Query(filters): Query<MediaFilters>,
+) -> laravel::Result<View> {
     let page = Media::query()
-        .filter(filters.search.as_deref().map(|search| Media::original_name.contains(search)))
+        .filter(
+            filters
+                .search
+                .as_deref()
+                .map(|search| Media::original_name.contains(search)),
+        )
         .order_by(Media::id.desc())
         .paginate(24)
         .await?
@@ -74,7 +82,10 @@ pub async fn index(Authenticated(user): Authenticated<User>, Query(filters): Que
 
     let search = filters.search;
 
-    Ok(view("admin.media.index", data! { media, rows, search, library_is_empty }))
+    Ok(view(
+        "admin.media.index",
+        data! { media, rows, search, library_is_empty },
+    ))
 }
 
 pub async fn store(Authenticated(user): Authenticated<User>, Valid(form): Valid<Upload>) -> laravel::Result<Redirect> {
@@ -99,7 +110,11 @@ pub async fn store(Authenticated(user): Authenticated<User>, Valid(form): Valid<
         AuditLog::record(Some(user.id), "media.uploaded", Some(("media", media.id)), None, None).await?;
     }
 
-    let status = if count == 1 { "File uploaded.".to_owned() } else { format!("{count} files uploaded.") };
+    let status = if count == 1 {
+        "File uploaded.".to_owned()
+    } else {
+        format!("{count} files uploaded.")
+    };
     Ok(Redirect::back().with("status", status))
 }
 

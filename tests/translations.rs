@@ -43,7 +43,10 @@ async fn the_switcher_only_returns_to_pages_on_this_site(app: Application) {
         "/\r\n/evil.example",
         "https://evil.example",
     ] {
-        app.put("/locale").form([("locale", "zh-TW"), ("to", to)]).await.assert_redirect_to("/");
+        app.put("/locale")
+            .form([("locale", "zh-TW"), ("to", to)])
+            .await
+            .assert_redirect_to("/");
     }
 
     app.put("/locale")
@@ -58,7 +61,7 @@ async fn validation_messages_are_translated(app: Application) -> laravel::Result
     let content_type = ContentType::factory().create().await?;
     let create_url = format!("/admin/content-types/{}/entries/create", content_type.id);
 
-    app.post(&format!("/admin/content-types/{}/entries", content_type.id))
+    app.post(format!("/admin/content-types/{}/entries", content_type.id))
         .acting_as(&admin)
         .with_session(json!({ "locale": "zh-TW" }))
         .from(&create_url)
@@ -77,11 +80,14 @@ async fn an_entry_can_be_translated_under_the_same_slug(app: Application) -> lar
     let original = create!(Entry::factory().published() { content_type: &content_type, slug: "hello" }).await?;
     let store_url = format!("/admin/content-types/{}/entries", content_type.id);
 
-    app.get(&format!("/admin/content-types/{}/entries/{}/edit", content_type.id, original.id))
-        .acting_as(&admin)
-        .await
-        .assert_ok()
-        .assert_see(&format!("create?translation_of={}&amp;locale=zh-TW", original.id));
+    app.get(format!(
+        "/admin/content-types/{}/entries/{}/edit",
+        content_type.id, original.id
+    ))
+    .acting_as(&admin)
+    .await
+    .assert_ok()
+    .assert_see(&format!("create?translation_of={}&amp;locale=zh-TW", original.id));
 
     let translation = [
         ("title", "你好"),
@@ -90,36 +96,78 @@ async fn an_entry_can_be_translated_under_the_same_slug(app: Application) -> lar
         ("locale", "zh-TW"),
         ("translation_of", &original.id.to_string()),
     ];
-    app.post(&store_url).acting_as(&admin).form(translation).await.assert_valid(&[]);
-    app.post(&store_url).acting_as(&admin).form(translation).await.assert_invalid(&["locale"]);
+    app.post(&store_url)
+        .acting_as(&admin)
+        .form(translation)
+        .await
+        .assert_valid(&[]);
+    app.post(&store_url)
+        .acting_as(&admin)
+        .form(translation)
+        .await
+        .assert_invalid(&["locale"]);
 
-    let stored = Entry::query().filter(Entry::locale.eq(Locale::ZhTw)).first().await?.expect("translation was stored");
+    let stored = Entry::query()
+        .filter(Entry::locale.eq(Locale::ZhTw))
+        .first()
+        .await?
+        .expect("translation was stored");
     assert_eq!(stored.translation_group, original.translation_group);
     assert_eq!(stored.status, EntryStatus::Published);
 
     let path = format!("/content/{}/hello", content_type.slug);
-    app.get(&format!("/zh-TW{path}")).await.assert_ok().assert_see("你好").assert_see(&path);
-    app.get(&path).await.assert_ok().assert_see(&original.title).assert_see(&format!("/zh-TW{path}"));
+    app.get(format!("/zh-TW{path}"))
+        .await
+        .assert_ok()
+        .assert_see("你好")
+        .assert_see(&path);
+    app.get(&path)
+        .await
+        .assert_ok()
+        .assert_see(&original.title)
+        .assert_see(&format!("/zh-TW{path}"));
     Ok(())
 }
 
 #[laravel::test]
 async fn public_listings_only_show_their_own_language(app: Application) -> laravel::Result<()> {
     let content_type = ContentType::factory().create().await?;
-    create!(Entry::factory().published() { content_type: &content_type, title: "English only", slug: "english" }).await?;
+    create!(Entry::factory().published() { content_type: &content_type, title: "English only", slug: "english" })
+        .await?;
     create!(Entry::factory().published() { content_type: &content_type, title: "只有中文", slug: "chinese", locale: Locale::ZhTw })
         .await?;
 
-    app.get("/").await.assert_ok().assert_see("English only").assert_dont_see("只有中文");
-    app.get("/zh-TW").await.assert_ok().assert_see("只有中文").assert_dont_see("English only").assert_see("最新文章");
-    app.get(&format!("/zh-TW/content/{}", content_type.slug)).await.assert_ok().assert_see("只有中文");
-    app.get(&format!("/content/{}/chinese", content_type.slug)).await.assert_not_found();
+    app.get("/")
+        .await
+        .assert_ok()
+        .assert_see("English only")
+        .assert_dont_see("只有中文");
+    app.get("/zh-TW")
+        .await
+        .assert_ok()
+        .assert_see("只有中文")
+        .assert_dont_see("English only")
+        .assert_see("最新文章");
+    app.get(format!("/zh-TW/content/{}", content_type.slug))
+        .await
+        .assert_ok()
+        .assert_see("只有中文");
+    app.get(format!("/content/{}/chinese", content_type.slug))
+        .await
+        .assert_not_found();
     Ok(())
 }
 
 #[laravel::test]
 async fn the_home_page_sends_readers_to_their_language(app: Application) {
-    app.get("/").header("accept-language", "zh-TW,en;q=0.5").await.assert_redirect_to("/zh-TW");
-    app.get("/").with_session(json!({ "locale": "en" })).header("accept-language", "zh-TW").await.assert_ok();
+    app.get("/")
+        .header("accept-language", "zh-TW,en;q=0.5")
+        .await
+        .assert_redirect_to("/zh-TW");
+    app.get("/")
+        .with_session(json!({ "locale": "en" }))
+        .header("accept-language", "zh-TW")
+        .await
+        .assert_ok();
     app.get("/en").await.assert_not_found();
 }

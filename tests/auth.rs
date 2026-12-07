@@ -17,11 +17,20 @@ async fn users_can_log_in_and_out(app: Application) -> laravel::Result<()> {
         .await;
     response.assert_redirect_to("/admin").assert_authenticated_as(&user);
 
-    app.get("/admin").with_cookies_from(&response).await.assert_ok().assert_see("Log out");
+    app.get("/admin")
+        .with_cookies_from(&response)
+        .await
+        .assert_ok()
+        .assert_see("Log out");
 
-    app.post("/logout").acting_as(&user).await.assert_redirect_to("/login").assert_guest();
+    app.post("/logout")
+        .acting_as(&user)
+        .await
+        .assert_redirect_to("/login")
+        .assert_guest();
 
-    app.assert_database_has("audit_logs", json!({ "user_id": user.id, "action": "login" })).await;
+    app.assert_database_has("audit_logs", json!({ "user_id": user.id, "action": "login" }))
+        .await;
     Ok(())
 }
 
@@ -35,7 +44,8 @@ async fn a_wrong_password_gets_a_generic_error(app: Application) -> laravel::Res
         .assert_invalid_messages(&[("email", "These credentials do not match our records.")])
         .assert_guest();
 
-    app.assert_database_has("audit_logs", json!({ "action": "login.failed" })).await;
+    app.assert_database_has("audit_logs", json!({ "action": "login.failed" }))
+        .await;
     Ok(())
 }
 
@@ -56,7 +66,10 @@ async fn login_is_throttled_after_five_failures(app: Application) -> laravel::Re
     create!(User::factory() { email: "t@example.com", password: "Correct-horse-1" }).await?;
 
     for _ in 0..5 {
-        app.post("/login").form([("email", "t@example.com"), ("password", "nope")]).await.assert_invalid(&["email"]);
+        app.post("/login")
+            .form([("email", "t@example.com"), ("password", "nope")])
+            .await
+            .assert_invalid(&["email"]);
     }
 
     app.post("/login")
@@ -84,7 +97,11 @@ async fn guests_are_sent_to_the_login_page(app: Application) {
 async fn a_user_deactivated_mid_session_is_logged_out(app: Application) -> laravel::Result<()> {
     let user = User::factory().inactive().create().await?;
 
-    app.get("/admin").acting_as(&user).await.assert_redirect_to("/login").assert_guest();
+    app.get("/admin")
+        .acting_as(&user)
+        .await
+        .assert_redirect_to("/login")
+        .assert_guest();
     Ok(())
 }
 
@@ -149,8 +166,14 @@ async fn reset_links_do_not_reveal_whether_an_account_exists(app: Application) -
     create!(User::factory() { email: "known@example.com" }).await?;
     let message = "If that email has an account, we've sent it a reset link.";
 
-    app.post("/forgot-password").form([("email", "known@example.com")]).await.assert_session_has("status", message);
-    app.post("/forgot-password").form([("email", "nobody@example.com")]).await.assert_session_has("status", message);
+    app.post("/forgot-password")
+        .form([("email", "known@example.com")])
+        .await
+        .assert_session_has("status", message);
+    app.post("/forgot-password")
+        .form([("email", "nobody@example.com")])
+        .await
+        .assert_session_has("status", message);
     Ok(())
 }
 
@@ -169,7 +192,11 @@ async fn responses_carry_security_headers(app: Application) {
 async fn private_pages_are_never_cached(app: Application) -> laravel::Result<()> {
     let user = User::factory().create().await?;
 
-    app.get("/admin").acting_as(&user).await.assert_ok().assert_header_contains("cache-control", "no-store");
+    app.get("/admin")
+        .acting_as(&user)
+        .await
+        .assert_ok()
+        .assert_header_contains("cache-control", "no-store");
     app.get("/reset-password/a-token?email=someone%40example.com")
         .await
         .assert_ok()
@@ -193,18 +220,18 @@ async fn admins_change_their_own_password_on_their_account_page(app: Application
         ]
     };
 
-    app.get(&format!("/admin/users/{}/edit", admin.id))
+    app.get(format!("/admin/users/{}/edit", admin.id))
         .acting_as(&admin)
         .await
         .assert_ok()
         .assert_see("Change your own password on your account page.");
-    app.put(&format!("/admin/users/{}", admin.id))
+    app.put(format!("/admin/users/{}", admin.id))
         .acting_as(&admin)
         .form(changes(&admin, "admin"))
         .await
         .assert_invalid(&["password"]);
 
-    app.put(&format!("/admin/users/{}", author.id))
+    app.put(format!("/admin/users/{}", author.id))
         .acting_as(&admin)
         .form(changes(&author, "author"))
         .await

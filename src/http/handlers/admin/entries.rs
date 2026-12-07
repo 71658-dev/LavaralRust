@@ -91,7 +91,9 @@ pub async fn index(
             slug: entry.slug.clone(),
             status: entry.status,
             locale: entry.locale,
-            public_url: entry.locale.url(&format!("/content/{}/{}", content_type.slug, entry.slug)),
+            public_url: entry
+                .locale
+                .url(&format!("/content/{}/{}", content_type.slug, entry.slug)),
             author: entry.author.as_ref().map(|author| author.name.clone()),
             updated_at: entry.updated_at,
             can_view: user.can(EntryPolicy::view, entry).await?,
@@ -101,7 +103,10 @@ pub async fn index(
     let entries = page.map(|entry| entry.id);
     let locale_filter = filters.locale.map(Locale::code);
 
-    Ok(view("admin.entries.index", data! { content_type, entries, rows, locale_filter }))
+    Ok(view(
+        "admin.entries.index",
+        data! { content_type, entries, rows, locale_filter },
+    ))
 }
 
 pub async fn create(
@@ -248,7 +253,13 @@ async fn form(content_type: ContentType, draft: Draft, user: &User) -> laravel::
             let value = match data.get(&def.key) {
                 None | Some(Value::Null) => String::new(),
                 Some(Value::String(s)) => s.clone(),
-                Some(Value::Bool(b)) => if *b { "1".into() } else { String::new() },
+                Some(Value::Bool(b)) => {
+                    if *b {
+                        "1".into()
+                    } else {
+                        String::new()
+                    }
+                }
                 Some(other) => other.to_string(),
             };
             (def.key.clone(), value)
@@ -302,7 +313,13 @@ async fn media_choices(current: Option<i64>) -> laravel::Result<Vec<Choice>> {
         media.extend(images().filter(Media::id.eq(id)).first().await?);
     }
 
-    Ok(media.into_iter().map(|m| Choice { id: m.id, label: m.original_name }).collect())
+    Ok(media
+        .into_iter()
+        .map(|m| Choice {
+            id: m.id,
+            label: m.original_name,
+        })
+        .collect())
 }
 
 /// The entries a relation can link to, plus the one it already links to, for the same reason...
@@ -315,19 +332,44 @@ async fn entry_choices(target_type_id: Option<i64>, current: Option<i64>) -> lar
         entries.extend(targets().filter(Entry::id.eq(id)).first().await?);
     }
 
-    Ok(entries.into_iter().map(|e| Choice { id: e.id, label: e.title }).collect())
+    Ok(entries
+        .into_iter()
+        .map(|e| Choice {
+            id: e.id,
+            label: e.title,
+        })
+        .collect())
 }
 
-async fn translation_links(content_type: &ContentType, entry: &Entry, user: &User) -> laravel::Result<Vec<TranslationLink>> {
+async fn translation_links(
+    content_type: &ContentType,
+    entry: &Entry,
+    user: &User,
+) -> laravel::Result<Vec<TranslationLink>> {
     let translations = entry.translations().await?;
     let mut links = Vec::new();
 
     for locale in Locale::ALL {
         let link = if locale == entry.locale {
-            TranslationLink { code: locale.code(), label: locale.label(), status: Some(entry.status), url: None, current: true }
+            TranslationLink {
+                code: locale.code(),
+                label: locale.label(),
+                status: Some(entry.status),
+                url: None,
+                current: true,
+            }
         } else if let Some(translation) = translations.iter().find(|t| t.locale == locale) {
-            let url = user.can(EntryPolicy::view, translation).await?.then(|| edit_url(content_type, translation.id));
-            TranslationLink { code: locale.code(), label: locale.label(), status: Some(translation.status), url, current: false }
+            let url = user
+                .can(EntryPolicy::view, translation)
+                .await?
+                .then(|| edit_url(content_type, translation.id));
+            TranslationLink {
+                code: locale.code(),
+                label: locale.label(),
+                status: Some(translation.status),
+                url,
+                current: false,
+            }
         } else {
             let url = format!(
                 "/admin/content-types/{}/entries/create?translation_of={}&locale={}",
@@ -335,7 +377,13 @@ async fn translation_links(content_type: &ContentType, entry: &Entry, user: &Use
                 entry.id,
                 locale.code()
             );
-            TranslationLink { code: locale.code(), label: locale.label(), status: None, url: Some(url), current: false }
+            TranslationLink {
+                code: locale.code(),
+                label: locale.label(),
+                status: None,
+                url: Some(url),
+                current: false,
+            }
         };
         links.push(link);
     }
@@ -384,7 +432,12 @@ async fn ensure_untranslated(source: &Entry, locale: Locale) -> laravel::Result<
     Ok(())
 }
 
-async fn ensure_unique_slug(content_type: &ContentType, locale: Locale, slug: &str, ignore: Option<i64>) -> laravel::Result<()> {
+async fn ensure_unique_slug(
+    content_type: &ContentType,
+    locale: Locale,
+    slug: &str,
+    ignore: Option<i64>,
+) -> laravel::Result<()> {
     let taken = Entry::query()
         .filter(Entry::content_type_id.eq(content_type.id) & Entry::locale.eq(locale) & Entry::slug.eq(slug))
         .filter(ignore.map(|id| Entry::id.ne(id)))

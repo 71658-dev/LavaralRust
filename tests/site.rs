@@ -29,12 +29,18 @@ async fn articles() -> laravel::Result<ContentType> {
 
 #[laravel::test]
 async fn the_home_page_renders(app: Application) {
-    app.get("/").await.assert_ok().assert_see("Nothing has been published yet.");
+    app.get("/")
+        .await
+        .assert_ok()
+        .assert_see("Nothing has been published yet.");
 }
 
 #[laravel::test]
 async fn unknown_pages_use_the_custom_404(app: Application) {
-    app.get("/content/nope/nothing").await.assert_not_found().assert_see("Page not found");
+    app.get("/content/nope/nothing")
+        .await
+        .assert_not_found()
+        .assert_see("Page not found");
     app.get("/no/such/page").await.assert_not_found();
 }
 
@@ -63,7 +69,10 @@ async fn one_address_cannot_flood_the_site(app: Application) {
     }
 
     // Turned away before a session starts, so a flood leaves no session rows behind.
-    app.get("/").await.assert_too_many_requests().assert_header_missing("set-cookie");
+    app.get("/")
+        .await
+        .assert_too_many_requests()
+        .assert_header_missing("set-cookie");
 }
 
 #[laravel::test]
@@ -85,11 +94,25 @@ async fn the_home_page_features_the_newest_entry_and_filters_by_category(app: Ap
     app.get("/")
         .await
         .assert_ok()
-        .assert_see_in_order(&["Latest", "Fresh news", "About Fresh news", "All articles", "A guide", "Older news"])
+        .assert_see_in_order(&[
+            "Latest",
+            "Fresh news",
+            "About Fresh news",
+            "All articles",
+            "A guide",
+            "Older news",
+        ])
         .assert_see_html(r#"href="/?category=Guide""#);
 
-    app.get("/?category=Guide").await.assert_ok().assert_see("A guide").assert_dont_see("Older news");
-    app.get("/?category=Opinion").await.assert_ok().assert_see("No articles in this category yet.");
+    app.get("/?category=Guide")
+        .await
+        .assert_ok()
+        .assert_see("A guide")
+        .assert_dont_see("Older news");
+    app.get("/?category=Opinion")
+        .await
+        .assert_ok()
+        .assert_see("No articles in this category yet.");
     Ok(())
 }
 
@@ -104,7 +127,12 @@ async fn listings_show_the_authors_publication_date_and_translated_categories(ap
     })
     .await?;
 
-    app.get("/zh-TW").await.assert_ok().assert_see("2025-06-01").assert_see("教學").assert_see("2025年6月1日");
+    app.get("/zh-TW")
+        .await
+        .assert_ok()
+        .assert_see("2025-06-01")
+        .assert_see("教學")
+        .assert_see("2025年6月1日");
     Ok(())
 }
 
@@ -129,10 +157,17 @@ async fn an_article_suggests_the_previous_one_in_its_language(app: Application) 
     })
     .await?;
 
-    app.get(&format!("/content/articles/{}", latest.slug))
+    app.get(format!("/content/articles/{}", latest.slug))
         .await
         .assert_ok()
-        .assert_see_in_order(&["Opinion", "Latest post", "The standfirst.", "<strong>there</strong>", "Read next", "Earlier post"])
+        .assert_see_in_order(&[
+            "Opinion",
+            "Latest post",
+            "The standfirst.",
+            "<strong>there</strong>",
+            "Read next",
+            "Earlier post",
+        ])
         .assert_dont_see("較早的中文文章");
     Ok(())
 }

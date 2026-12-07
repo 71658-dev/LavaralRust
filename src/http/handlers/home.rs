@@ -51,7 +51,10 @@ pub async fn index(Query(filters): Query<HomeFilters>, request: Request) -> lara
         .first()
         .await?
     {
-        Some(entry) => Some(Featured { cover_url: cover_url(&entry).await?, card: EntryCard::from(&entry) }),
+        Some(entry) => Some(Featured {
+            cover_url: cover_url(&entry).await?,
+            card: EntryCard::from(&entry),
+        }),
         None => None,
     };
 
@@ -59,7 +62,11 @@ pub async fn index(Query(filters): Query<HomeFilters>, request: Request) -> lara
     let category = filters.category;
     let alternates = Alternate::all(|other| other.url("/"));
 
-    Ok(view("site.index", data! { entries, featured, categories, category, alternates }).into_response())
+    Ok(view(
+        "site.index",
+        data! { entries, featured, categories, category, alternates },
+    )
+    .into_response())
 }
 
 /// The choices of every content type's Category field, in the order they were defined.

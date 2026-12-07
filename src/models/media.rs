@@ -36,10 +36,18 @@ impl Media {
             "application/pdf" => "pdf",
             _ if mime.contains("spreadsheet") || mime.contains("excel") => "spreadsheet",
             _ if mime.contains("presentation") || mime.contains("powerpoint") => "presentation",
-            _ if mime.contains("word") || mime.contains("opendocument.text") || mime.contains("rtf") || mime.contains("epub") => {
+            _ if mime.contains("word")
+                || mime.contains("opendocument.text")
+                || mime.contains("rtf")
+                || mime.contains("epub") =>
+            {
                 "document"
             }
-            _ if mime.contains("zip") || mime.contains("compressed") || mime.contains("tar") || mime.contains("rar") => {
+            _ if mime.contains("zip")
+                || mime.contains("compressed")
+                || mime.contains("tar")
+                || mime.contains("rar") =>
+            {
                 "archive"
             }
             _ => "file",

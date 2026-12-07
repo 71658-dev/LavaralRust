@@ -39,7 +39,11 @@ async fn create_admin(
                 && value.chars().any(|c| c.is_ascii_uppercase())
                 && value.chars().any(|c| c.is_ascii_digit());
 
-            if strong { Ok(()) } else { Err("Use 12-72 characters with upper and lower case letters and a digit.") }
+            if strong {
+                Ok(())
+            } else {
+                Err("Use 12-72 characters with upper and lower case letters and a digit.")
+            }
         })
         .await?;
 
