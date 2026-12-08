@@ -2,13 +2,13 @@
 {% set nav = "content" %}
 {% import "components.ui" as ui %}
 {% import "components.icons" as icons %}
-{% block title %}{{ entry.title if entry else __("New :type", type=content_type.name|lower) }}{% endblock %}
+{% block title %}{{ entry.title if entry else __("New :type", type=content_type.name) }}{% endblock %}
 {% block content %}
 {% set base = "/admin/content-types/" ~ content_type.id ~ "/entries" %}
 <div class="mb-6 flex flex-wrap items-center justify-between gap-4">
     <div>
-        <p class="text-sm text-stone-500"><a href="/admin" class="hover:underline">{{ __("Content") }}</a> / <a href="{{ base }}" class="hover:underline">{{ content_type.name }}</a> /</p>
-        <h1 class="text-2xl font-semibold">{{ entry.title if entry else (__("Translate “:title”", title=source.title) if source else __("New :type", type=content_type.name|lower)) }}</h1>
+        <nav class="breadcrumb" aria-label="{{ __('Breadcrumb') }}"><a href="/admin#content-types">{{ __("Content") }}</a><span aria-hidden="true">/</span><a href="{{ base }}">{{ content_type.name }}</a></nav>
+        <h1 class="page-title">{{ entry.title if entry else (__("Translate “:title”", title=source.title) if source else __("New :type", type=content_type.name)) }}</h1>
     </div>
     {% if entry and entry.status == "published" %}<a href="{{ locale_url('/content/' ~ content_type.slug ~ '/' ~ entry.slug, entry.locale) }}" class="btn">{{ __("View on site") }}</a>{% endif %}
 </div>
@@ -88,10 +88,14 @@
                         {% endif %}
                     {% endif %}
                     {% if f.help %}<p class="help">{{ f.help }}</p>{% endif %}
+                    {% if f.key == "published_on" and not value %}
+                        {# The public site falls back to the publish time when this field is empty #}
+                        <p class="help">{% if entry and entry.published_at %}{{ __("Leave empty to show the publish date, :date.", date=entry.published_at|date("%Y-%m-%d")) }}{% else %}{{ __("Leave empty to show the date the entry is published.") }}{% endif %}</p>
+                    {% endif %}
                     {{ ui.field_error("fields." ~ f.key) }}
                 </div>
             {% else %}
-                <p class="text-sm text-stone-500">{{ __("This content type has no custom fields yet.") }}</p>
+                <p class="text-sm text-muted">{{ __("This content type has no custom fields yet.") }}</p>
             {% endfor %}
         </fieldset>
     </section>
@@ -155,7 +159,7 @@
             </section>
         {% endif %}
         {% if entry %}
-            <p class="text-xs text-stone-500">{{ __("Created :created · updated :updated", created=entry.created_at|date("%Y-%m-%d %H:%M"), updated=entry.updated_at|date("%Y-%m-%d %H:%M")) }}</p>
+            <p class="text-xs text-muted">{{ __("Created :created · updated :updated", created=entry.created_at|date("%Y-%m-%d %H:%M"), updated=entry.updated_at|date("%Y-%m-%d %H:%M")) }}</p>
         {% endif %}
     </aside>
 </form>

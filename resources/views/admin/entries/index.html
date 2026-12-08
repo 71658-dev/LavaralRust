@@ -6,12 +6,12 @@
 {% set base = "/admin/content-types/" ~ content_type.id ~ "/entries" %}
 <div class="mb-6 flex flex-wrap items-center justify-between gap-4">
     <div>
-        <p class="text-sm text-stone-500"><a href="/admin" class="hover:underline">{{ __("Content") }}</a> /</p>
-        <h1 class="text-2xl font-semibold">{{ content_type.name }}</h1>
+        <nav class="breadcrumb" aria-label="{{ __('Breadcrumb') }}"><a href="/admin#content-types">{{ __("Content") }}</a></nav>
+        <h1 class="page-title">{{ content_type.name }}</h1>
     </div>
     <div class="flex gap-2">
         {% if auth_user.role == "admin" %}<a href="/admin/content-types/{{ content_type.id }}/edit" class="btn">{{ __("Edit schema") }}</a>{% endif %}
-        <a href="{{ base }}/create" class="btn btn-primary">{{ __("New :type", type=content_type.name|lower) }}</a>
+        <a href="{{ base }}/create" class="btn btn-primary">{{ __("New :type", type=content_type.name) }}</a>
     </div>
 </div>
 
@@ -28,18 +28,18 @@
         <tbody>
         {% for row in rows %}
             <tr>
-                <td class="font-medium">{{ row.title }}<div class="font-mono text-xs text-stone-500">{{ row.slug }}</div></td>
+                <td class="font-medium">{{ row.title }}<div class="font-mono text-xs text-muted">{{ row.slug }}</div></td>
                 <td>{{ ui.locale_badge(row.locale) }}</td>
                 <td>{{ ui.status_badge(row.status) }}</td>
                 <td>{{ row.author or "—" }}</td>
-                <td class="whitespace-nowrap text-stone-600">{{ row.updated_at|date("%Y-%m-%d %H:%M") }}</td>
+                <td class="whitespace-nowrap text-ink-2">{{ row.updated_at|date("%Y-%m-%d %H:%M") }}</td>
                 <td class="whitespace-nowrap text-right">
                     {% if row.status == "published" %}<a href="{{ row.public_url }}" class="btn-link">{{ __("View") }}</a>{% endif %}
                     {% if row.can_view %}<a href="{{ base }}/{{ row.id }}/edit" class="btn-link ml-3">{{ __("Edit") if row.can_edit else __("Details") }}</a>{% endif %}
                 </td>
             </tr>
         {% else %}
-            <tr><td colspan="6" class="text-stone-500">{{ __("No entries yet.") }}</td></tr>
+            <tr><td colspan="6" class="text-muted">{{ __("No entries yet.") }}</td></tr>
         {% endfor %}
         </tbody>
     </table>
