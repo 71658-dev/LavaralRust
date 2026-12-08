@@ -750,3 +750,26 @@ editors.forEach((editor) => {
     toolbar.hidden = false;
     modes.hidden = false;
 });
+
+// Stacked on a narrow screen, the sidebar collapses to its brand row and a menu button.
+const sidebar = document.querySelector('[data-admin-sidebar]');
+const menuToggle = sidebar?.querySelector('[data-admin-menu-toggle]');
+
+if (sidebar && menuToggle) {
+    const setOpen = (open) => {
+        sidebar.toggleAttribute('data-open', open);
+        menuToggle.setAttribute('aria-expanded', String(open));
+    };
+
+    sidebar.setAttribute('data-collapsible', '');
+    menuToggle.hidden = false;
+
+    menuToggle.addEventListener('click', () => setOpen(!sidebar.hasAttribute('data-open')));
+
+    document.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape' && sidebar.hasAttribute('data-open')) {
+            setOpen(false);
+            menuToggle.focus();
+        }
+    });
+}

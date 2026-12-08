@@ -24,7 +24,7 @@
     </div>
 </div>
 
-<div class="grid grid-cols-[repeat(auto-fit,minmax(180px,1fr))] gap-4">
+<div class="grid grid-cols-2 gap-3 sm:grid-cols-[repeat(auto-fit,minmax(180px,1fr))] sm:gap-4">
     {{ stat("Published", published) }}
     {{ stat("Drafts", drafts) }}
     {{ stat("Content types", content_types|length) }}
@@ -33,7 +33,7 @@
 
 <div class="grid grid-cols-[repeat(auto-fit,minmax(min(340px,100%),1fr))] gap-5">
     <section id="content-types" aria-labelledby="content-types-heading" class="card flex scroll-mt-6 flex-col gap-[18px]">
-        <div class="flex items-center justify-between">
+        <div class="flex min-h-10 items-center justify-between">
             <h2 id="content-types-heading" class="font-display text-xl font-semibold">{{ __("Content types") }}</h2>
             {% if auth_user.role == "admin" %}<a href="/admin/content-types" class="btn-link py-2.5">{{ __("Manage") }}</a>{% endif %}
         </div>
@@ -61,7 +61,9 @@
     </section>
 
     <section aria-labelledby="recent-heading" class="card flex flex-col gap-2.5">
-        <h2 id="recent-heading" class="font-display text-xl font-semibold">{{ __("Recent entries") }}</h2>
+        <div class="flex min-h-10 items-center">
+            <h2 id="recent-heading" class="font-display text-xl font-semibold">{{ __("Recent entries") }}</h2>
+        </div>
         <div class="flex flex-col">
             {% for entry in recent_entries %}
                 <a href="{{ entry.url }}" class="flex items-center justify-between gap-3 border-divider-soft py-3.5 not-last:border-b hover:text-accent">
