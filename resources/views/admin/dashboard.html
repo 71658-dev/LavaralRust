@@ -19,7 +19,7 @@
         {% if auth_user.role == "admin" %}<a href="/admin/content-types/create" class="btn">{{ __("New content type") }}</a>{% endif %}
         {% if content_types|length == 1 %}
             {% set only = content_types[0] %}
-            <a href="/admin/content-types/{{ only.id }}/entries/create" class="btn btn-primary">{{ icons.icon("plus", 16, 2.4) }}{{ __("New :type", type=only.name|lower) }}</a>
+            <a href="/admin/content-types/{{ only.id }}/entries/create" class="btn btn-primary">{{ icons.icon("plus", 16, 2.4) }}{{ __("New :type", type=only.name) }}</a>
         {% endif %}
     </div>
 </div>
@@ -89,7 +89,7 @@
             {% for log in activity %}
                 <tr>
                     <td class="whitespace-nowrap text-ink-2">{{ log.created_at|date("%Y-%m-%d %H:%M") }}</td>
-                    <td><code class="code-chip">{{ log.action }}</code>{% if log.detail %} <span class="text-muted">{{ log.detail }}</span>{% endif %}</td>
+                    <td><span title="{{ log.action }}">{{ __("audit." ~ log.action) }}</span>{% if log.detail %} <span class="text-muted">{{ log.detail }}</span>{% endif %}</td>
                     <td>{{ log.user or "—" }}</td>
                     <td class="text-ink-2">{{ log.subject or "—" }}</td>
                     <td class="font-mono text-[13px] text-muted">{{ log.ip or "—" }}</td>
