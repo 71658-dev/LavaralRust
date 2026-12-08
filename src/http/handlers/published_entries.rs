@@ -1,4 +1,7 @@
+use std::collections::HashMap;
+
 use laravel::prelude::*;
+use laravel::str::Uuid;
 use laravel::time::Timestamp;
 use laravel::view::{self, View};
 use serde::Serialize;
@@ -100,10 +103,11 @@ pub async fn show(Params((type_slug, slug)): Params<(String, String)>) -> larave
         None => other.url("/"),
     });
 
+    let linked = Linked::load(content_type.field_defs(), &entry.data, locale).await?;
     let mut fields = Vec::new();
 
     for def in content_type.field_defs() {
-        if let Some(field) = render(def, entry.data.get(&def.key), locale).await? {
+        if let Some(field) = render(def, entry.data.get(&def.key), &linked).await? {
             fields.push(field);
         }
     }
@@ -147,7 +151,7 @@ async fn read_next(entry: &Entry) -> laravel::Result<Option<Entry>> {
         .await
 }
 
-async fn render(def: &FieldDef, value: Option<&Value>, locale: Locale) -> laravel::Result<Option<RenderedField>> {
+async fn render(def: &FieldDef, value: Option<&Value>, linked: &Linked) -> laravel::Result<Option<RenderedField>> {
     let Some(value) = value.filter(|v| !v.is_null()) else {
         return Ok(None);
     };
@@ -170,10 +174,7 @@ async fn render(def: &FieldDef, value: Option<&Value>, locale: Locale) -> larave
             field.url = field.text.clone().filter(|url| fields::is_web_url(url));
         }
         FieldKind::Media => {
-            let Some(media) = (match value.as_i64() {
-                Some(id) => Media::find(id).await?,
-                None => None,
-            }) else {
+            let Some(media) = value.as_i64().and_then(|id| linked.media.get(&id)) else {
                 return Ok(None);
             };
 
@@ -181,14 +182,11 @@ async fn render(def: &FieldDef, value: Option<&Value>, locale: Locale) -> larave
             field.url = Some(media.url().await?);
         }
         FieldKind::Relation => {
-            let Some(target) = (match value.as_i64() {
-                Some(id) => related_entry(id, locale).await?,
-                None => None,
-            }) else {
+            let Some(target) = value.as_i64().and_then(|id| linked.entries.get(&id)) else {
                 return Ok(None);
             };
 
-            let card = EntryCard::from(&target);
+            let card = EntryCard::from(target);
             field.text = Some(card.title);
             field.url = Some(card.url);
         }
@@ -203,27 +201,79 @@ async fn render(def: &FieldDef, value: Option<&Value>, locale: Locale) -> larave
     Ok(Some(field))
 }
 
-/// The linked entry in the reader's language when it has been translated, else as it was linked...
-async fn related_entry(id: i64, locale: Locale) -> laravel::Result<Option<Entry>> {
-    let Some(target) = Entry::query()
-        .filter(Entry::id.eq(id) & Entry::is_published())
-        .with(Entry::content_type)
-        .first()
-        .await?
-    else {
-        return Ok(None);
-    };
-    if target.locale == locale {
-        return Ok(Some(target));
-    }
+/// The media and entries an entry's fields point to, loaded together rather than one field at a time.
+struct Linked {
+    media: HashMap<i64, Media>,
+    /// Keyed by the linked id. Each is the linked entry in the reader's language when it has been
+    /// translated, else as it was linked...
+    entries: HashMap<i64, Entry>,
+}
 
-    let translated = Entry::query()
-        .filter(
-            Entry::translation_group.eq(target.translation_group) & Entry::locale.eq(locale) & Entry::is_published(),
-        )
+impl Linked {
+    async fn load(defs: &[FieldDef], data: &Value, locale: Locale) -> laravel::Result<Self> {
+        let ids = |kind: FieldKind| -> Vec<i64> {
+            defs.iter()
+                .filter(|def| def.kind == kind)
+                .filter_map(|def| data.get(&def.key)?.as_i64())
+                .collect()
+        };
+        let (media_ids, entry_ids) = (ids(FieldKind::Media), ids(FieldKind::Relation));
+
+        let media = if media_ids.is_empty() {
+            HashMap::new()
+        } else {
+            Media::query()
+                .filter(Media::id.is_in(&media_ids))
+                .get()
+                .await?
+                .into_iter()
+                .map(|media| (media.id, media))
+                .collect()
+        };
+        let entries = if entry_ids.is_empty() {
+            HashMap::new()
+        } else {
+            related_entries(&entry_ids, locale).await?
+        };
+
+        Ok(Self { media, entries })
+    }
+}
+
+async fn related_entries(ids: &[i64], locale: Locale) -> laravel::Result<HashMap<i64, Entry>> {
+    let targets = Entry::query()
+        .filter(Entry::id.is_in(ids) & Entry::is_published())
         .with(Entry::content_type)
-        .first()
+        .get()
         .await?;
 
-    Ok(translated.or(Some(target)))
+    let groups: Vec<Uuid> = targets
+        .iter()
+        .filter(|target| target.locale != locale)
+        .map(|target| target.translation_group)
+        .collect();
+    let translated: HashMap<Uuid, Entry> = if groups.is_empty() {
+        HashMap::new()
+    } else {
+        Entry::query()
+            .filter(Entry::translation_group.is_in(&groups) & Entry::locale.eq(locale) & Entry::is_published())
+            .with(Entry::content_type)
+            .get()
+            .await?
+            .into_iter()
+            .map(|translation| (translation.translation_group, translation))
+            .collect()
+    };
+
+    Ok(targets
+        .into_iter()
+        .map(|target| {
+            let id = target.id;
+            let shown = match translated.get(&target.translation_group) {
+                Some(translation) if target.locale != locale => translation.clone(),
+                _ => target,
+            };
+            (id, shown)
+        })
+        .collect())
 }

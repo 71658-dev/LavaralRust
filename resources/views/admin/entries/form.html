@@ -1,6 +1,7 @@
 {% extends "layouts.admin" %}
 {% set nav = "content" %}
 {% import "components.ui" as ui %}
+{% import "components.icons" as icons %}
 {% block title %}{{ entry.title if entry else __("New :type", type=content_type.name|lower) }}{% endblock %}
 {% block content %}
 {% set base = "/admin/content-types/" ~ content_type.id ~ "/entries" %}
@@ -37,11 +38,40 @@
                             <input type="checkbox" id="{{ id }}" name="{{ name }}" value="1" {% if value %}checked{% endif %}> {{ f.label }}
                         </label>
                     {% else %}
-                        <label class="label" for="{{ id }}">{{ f.label }}{% if f.required %} <span class="text-red-700" aria-hidden="true">*</span>{% endif %}</label>
-                        {% if f.kind in ["textarea", "rich_text"] %}
-                            <textarea class="input {{ 'font-mono' if f.kind == 'rich_text' }} {{ 'input-error' if has_error }}" id="{{ id }}" name="{{ name }}" rows="{{ 14 if f.kind == 'rich_text' else 4 }}" {% if f.max_length %}maxlength="{{ f.max_length }}"{% endif %}>{{ value }}</textarea>
-                            {% if f.kind == "rich_text" %}<p class="help">{{ __("Markdown. HTML is sanitized when the page is shown.") }}</p>{% endif %}
+                        {% set field_label %}{{ f.label }}{% if f.required %} <span class="text-accent" aria-hidden="true">*</span>{% endif %}{% endset %}
+                        {% if f.kind == "rich_text" %}
+                            <div class="md-editor" data-md-editor
+                                 data-placeholder-bold="{{ __('bold text') }}" data-placeholder-italic="{{ __('italic text') }}"
+                                 data-placeholder-code="{{ __('code') }}" data-placeholder-link="{{ __('link text') }}">
+                                <div class="mb-1.5 flex flex-wrap items-end justify-between gap-3">
+                                    <label class="label mb-0" for="{{ id }}">{{ field_label }}</label>
+                                    <div role="group" aria-label="{{ __('Editor mode') }}" class="segmented" data-md-modes hidden>
+                                        <button type="button" aria-pressed="true" data-md-mode="write">{{ __("Write") }}</button>
+                                        <button type="button" aria-pressed="false" data-md-mode="preview">{{ __("Preview") }}</button>
+                                    </div>
+                                </div>
+                                <div class="md-frame {{ 'input-error' if has_error }}">
+                                    <div role="toolbar" aria-label="{{ __('Formatting') }}" aria-controls="{{ id }}" class="md-toolbar" data-md-toolbar hidden>
+                                        <button type="button" data-md-action="bold" aria-label="{{ __('Bold') }}" title="{{ __('Bold') }} (Ctrl+B)"><span class="font-bold">B</span></button>
+                                        <button type="button" data-md-action="italic" aria-label="{{ __('Italic') }}" title="{{ __('Italic') }} (Ctrl+I)"><span class="font-reading italic">I</span></button>
+                                        <button type="button" data-md-action="heading" aria-label="{{ __('Heading') }}" title="{{ __('Heading') }}"><span class="text-sm font-bold">H2</span></button>
+                                        <button type="button" data-md-action="link" aria-label="{{ __('Link') }}" title="{{ __('Link') }} (Ctrl+K)">{{ icons.icon("link", 16) }}</button>
+                                        <button type="button" data-md-action="list" aria-label="{{ __('Bulleted list') }}" title="{{ __('Bulleted list') }}">{{ icons.icon("view-list", 16) }}</button>
+                                        <button type="button" data-md-action="code" aria-label="{{ __('Code') }}" title="{{ __('Code') }}"><span class="font-mono text-[13px]">&lt;/&gt;</span></button>
+                                        <span class="md-toolbar-divider" aria-hidden="true"></span>
+                                        <button type="button" data-md-action="file" class="md-insert" aria-haspopup="dialog" title="{{ __('Insert image or file') }}">{{ icons.icon("paperclip", 16) }}<span>{{ __("Insert file") }}</span></button>
+                                    </div>
+                                    <textarea class="md-input" id="{{ id }}" name="{{ name }}" rows="14" {% if f.max_length %}maxlength="{{ f.max_length }}"{% endif %} {% if has_error %}aria-invalid="true"{% endif %} data-md-input>{{ value }}</textarea>
+                                    <div class="md-preview prose-cms" aria-live="polite" tabindex="0" data-md-preview hidden></div>
+                                </div>
+                                <p class="help" data-md-help>{{ __("Markdown. Drop or paste files to upload them. HTML is sanitized when the page is shown.") }}</p>
+                                <p class="error-text empty:hidden" role="status" data-md-status></p>
+                            </div>
+                        {% elif f.kind == "textarea" %}
+                            <label class="label" for="{{ id }}">{{ field_label }}</label>
+                            <textarea class="input {{ 'input-error' if has_error }}" id="{{ id }}" name="{{ name }}" rows="4" {% if f.max_length %}maxlength="{{ f.max_length }}"{% endif %}>{{ value }}</textarea>
                         {% elif f.kind in ["select", "media", "relation"] %}
+                            <label class="label" for="{{ id }}">{{ field_label }}</label>
                             <select class="input {{ 'input-error' if has_error }}" id="{{ id }}" name="{{ name }}">
                                 <option value="">—</option>
                                 {% if f.kind == "select" %}
@@ -52,6 +82,7 @@
                             </select>
                             {% if f.kind == "media" %}<p class="help"><a href="/admin/media" class="btn-link">{{ __("Upload images in the media library") }}</a></p>{% endif %}
                         {% else %}
+                            <label class="label" for="{{ id }}">{{ field_label }}</label>
                             {% set types = {"number": "number", "date": "date", "datetime": "datetime-local", "email": "email", "url": "url"} %}
                             <input class="input {{ 'input-error' if has_error }}" id="{{ id }}" name="{{ name }}" type="{{ types[f.kind] if f.kind in types else 'text' }}" value="{{ value }}" {% if f.kind == "number" %}step="any"{% endif %} {% if f.max_length %}maxlength="{{ f.max_length }}"{% endif %}>
                         {% endif %}
@@ -135,5 +166,44 @@
     <input type="hidden" name="_method" value="DELETE">
     <button type="submit" class="btn btn-danger">{{ __("Delete entry") }}</button>
 </form>
+{% endif %}
+{% if fields|selectattr("kind", "equalto", "rich_text")|list %}
+<dialog class="modal file-picker" aria-labelledby="file-picker-heading" data-file-picker
+        data-message-failed="{{ __('The upload didn\'t work. Try again, or upload in the media library.') }}"
+        data-message-uploading="{{ __('Uploading :count file(s)…') }}"
+        data-message-preview-failed="{{ __('The preview couldn\'t be loaded.') }}"
+        data-message-empty="{{ __('No files match.') }}"
+        data-message-loading="{{ __('Loading…') }}">
+    <div class="flex max-h-[min(720px,calc(100vh-2rem))] flex-col gap-4 rounded-xl bg-surface p-5 sm:p-6">
+        <div class="flex items-start justify-between gap-4">
+            <div>
+                <h2 id="file-picker-heading" class="font-display text-[22px] font-semibold">{{ __("Insert file") }}</h2>
+                <p class="text-sm text-muted">{{ __("Images appear in the text; other files become a link.") }}</p>
+            </div>
+            <button type="button" class="btn-icon -mt-2 -mr-2 shrink-0 text-muted hover:bg-chip hover:text-ink" aria-label="{{ __('Close') }}" data-picker-close>{{ icons.icon("close", 20) }}</button>
+        </div>
+        <div class="flex flex-wrap items-center gap-2.5">
+            <span class="relative flex min-w-[200px] flex-1 items-center">
+                <span class="pointer-events-none absolute left-3 flex text-muted">{{ icons.icon("search", 16) }}</span>
+                <input type="search" class="input pl-[38px]" aria-label="{{ __('Search media') }}" placeholder="{{ __('Search by file name…') }}" data-picker-search>
+            </span>
+            <div role="group" aria-label="{{ __('Kind') }}" class="segmented">
+                <button type="button" aria-pressed="true" data-picker-show="all">{{ __("All") }}</button>
+                <button type="button" aria-pressed="false" data-picker-show="images">{{ __("Images") }}</button>
+                <button type="button" aria-pressed="false" data-picker-show="other">{{ __("Other files") }}</button>
+            </div>
+            <label class="btn btn-primary cursor-pointer has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-accent">
+                {{ icons.icon("upload", 16, 2.2) }}{{ __("Upload") }}
+                <input class="sr-only" type="file" multiple accept=".jpg,.jpeg,.png,.gif,.webp,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.odt,.ods,.odp,.rtf,.epub,.zip,.7z,.rar,.gz,.tgz,.tar,.mp3,.m4a,.ogg,.opus,.wav,.flac,.aac,.mp4,.m4v,.webm,.mov" data-picker-upload>
+            </label>
+        </div>
+        <ul class="picker-grid" aria-label="{{ __('Files') }}" data-picker-list></ul>
+        <p class="text-center text-sm text-muted empty:hidden" role="status" data-picker-status></p>
+        <button type="button" class="btn self-center" data-picker-more hidden>{{ __("Load more") }}</button>
+    </div>
+</dialog>
+{% for kind in ["image", "pdf", "document", "spreadsheet", "presentation", "archive", "audio", "video", "file"] %}
+    <template data-kind-icon="{{ kind }}">{{ icons.icon(kind, 28, 1.6) }}</template>
+{% endfor %}
 {% endif %}
 {% endblock %}

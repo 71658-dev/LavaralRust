@@ -1,6 +1,7 @@
+use laravel::cache;
 use laravel::db::Json;
 use laravel::model::{Faker, HasMany, IntoCreate, create, factory, model};
-use laravel::time::Timestamp;
+use laravel::time::{Timestamp, ToSpan};
 use serde::{Deserialize, Serialize};
 
 use super::Entry;
@@ -87,9 +88,41 @@ pub struct ContentType {
     pub entries: HasMany<Entry>,
 }
 
+const CATEGORIES_KEY: &str = "content_types:categories";
+
 impl ContentType {
     pub fn field_defs(&self) -> &[FieldDef] {
         &self.fields.0
+    }
+
+    /// The choices of every content type's Category field, in the order they were defined. Cached until
+    /// [`ContentType::forget_categories`] runs after a content type is saved or deleted.
+    pub async fn categories() -> laravel::Result<Vec<String>> {
+        cache::remember(CATEGORIES_KEY, 1.day(), async || {
+            let mut categories: Vec<String> = Vec::new();
+
+            for content_type in ContentType::query().order_by(ContentType::id.asc()).get().await? {
+                let choices = content_type
+                    .field_defs()
+                    .iter()
+                    .filter(|def| def.key == "category" && def.kind == FieldKind::Select)
+                    .flat_map(|def| def.options.iter());
+                for choice in choices {
+                    if !categories.contains(choice) {
+                        categories.push(choice.clone());
+                    }
+                }
+            }
+
+            Ok(categories)
+        })
+        .await
+    }
+
+    pub async fn forget_categories() -> laravel::Result<()> {
+        cache::forget(CATEGORIES_KEY).await?;
+
+        Ok(())
     }
 }
 

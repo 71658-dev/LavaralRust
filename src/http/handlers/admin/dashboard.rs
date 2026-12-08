@@ -1,5 +1,6 @@
 use std::collections::HashMap;
 
+use laravel::db::{self, col};
 use laravel::prelude::*;
 use laravel::time::Timestamp;
 use laravel::view::View;
@@ -31,14 +32,15 @@ struct ActivityRow {
 #[laravel::auth::page(home)]
 pub async fn show(Authenticated(user): Authenticated<User>) -> laravel::Result<View> {
     let content_types = ContentType::query().order_by(ContentType::name.asc()).get().await?;
-    let published = Entry::query()
-        .filter(Entry::status.eq(EntryStatus::Published))
-        .count()
-        .await?;
-    let drafts = Entry::query()
-        .filter(Entry::status.eq(EntryStatus::Draft))
-        .count()
-        .await?;
+    let by_status: HashMap<EntryStatus, i64> = db::table("entries")
+        .select(("status", col("*").count().alias("entries")))
+        .group_by(["status"])
+        .get::<(EntryStatus, i64)>()
+        .await?
+        .into_iter()
+        .collect();
+    let count = |status| by_status.get(&status).copied().unwrap_or(0);
+    let (published, drafts) = (count(EntryStatus::Published), count(EntryStatus::Draft));
     let users = if user.is_admin() {
         Some(User::query().count().await?)
     } else {

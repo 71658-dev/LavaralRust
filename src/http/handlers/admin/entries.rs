@@ -1,5 +1,6 @@
 use std::collections::HashMap;
 
+use laravel::db::{self, col};
 use laravel::model::{create, update};
 use laravel::prelude::*;
 use laravel::time::Timestamp;
@@ -305,40 +306,37 @@ async fn form(content_type: ContentType, draft: Draft, user: &User) -> laravel::
 /// The newest images to pick from. The one the entry already uses joins them when it's older, because a picker
 /// without it would clear it on the next save...
 async fn media_choices(current: Option<i64>) -> laravel::Result<Vec<Choice>> {
-    let images = || Media::query().filter(Media::mime.starts_with("image/"));
-    let mut media = images().order_by(Media::id.desc()).limit(200).get().await?;
-    if let Some(id) = current
-        && !media.iter().any(|m| m.id == id)
-    {
-        media.extend(images().filter(Media::id.eq(id)).first().await?);
-    }
+    let images = || {
+        db::table("media")
+            .select(["id", "original_name"])
+            .filter(Media::mime.starts_with("image/"))
+    };
 
-    Ok(media
-        .into_iter()
-        .map(|m| Choice {
-            id: m.id,
-            label: m.original_name,
-        })
-        .collect())
+    choices(images().order_by(Media::id.desc()), images(), current).await
 }
 
 /// The entries a relation can link to, plus the one it already links to, for the same reason...
 async fn entry_choices(target_type_id: Option<i64>, current: Option<i64>) -> laravel::Result<Vec<Choice>> {
-    let targets = || Entry::query().filter(target_type_id.map(|id| Entry::content_type_id.eq(id)));
-    let mut entries = targets().order_by(Entry::title.asc()).limit(200).get().await?;
+    let targets = || {
+        db::table("entries")
+            .select(["id", "title"])
+            .filter(target_type_id.map(|id| Entry::content_type_id.eq(id)))
+    };
+
+    choices(targets().order_by(Entry::title.asc()), targets(), current).await
+}
+
+/// The first 200 rows of `listed`, plus `current` from `all` when it isn't among them. Only the id and label
+/// are read, so choosing among entries doesn't load their whole content.
+async fn choices(listed: db::Builder, all: db::Builder, current: Option<i64>) -> laravel::Result<Vec<Choice>> {
+    let mut rows: Vec<(i64, String)> = listed.limit(200).get().await?;
     if let Some(id) = current
-        && !entries.iter().any(|e| e.id == id)
+        && !rows.iter().any(|(listed_id, _)| *listed_id == id)
     {
-        entries.extend(targets().filter(Entry::id.eq(id)).first().await?);
+        rows.extend(all.filter(col("id").eq(id)).first::<(i64, String)>().await?);
     }
 
-    Ok(entries
-        .into_iter()
-        .map(|e| Choice {
-            id: e.id,
-            label: e.title,
-        })
-        .collect())
+    Ok(rows.into_iter().map(|(id, label)| Choice { id, label }).collect())
 }
 
 async fn translation_links(

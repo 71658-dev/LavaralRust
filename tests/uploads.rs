@@ -29,7 +29,7 @@ async fn images_are_stored_under_a_random_name(app: Application) -> laravel::Res
         .await
         .assert_ok()
         .assert_see("evil name.png")
-        .assert_see_html(r#"data-lightbox-open data-name="evil name.png""#);
+        .assert_see_html(r#"data-name="evil name.png" data-kind="image""#);
     Ok(())
 }
 
@@ -247,9 +247,9 @@ async fn audio_and_video_can_be_played_from_the_library(app: Application) -> lar
         .acting_as(&user)
         .await
         .assert_ok()
-        .assert_see_html(r#"data-play="audio" data-name="theme.mp3""#)
-        .assert_see_html(r#"data-play="video" data-name="trailer.mp4""#)
-        .assert_see("Play theme.mp3");
+        .assert_see_html(r#"data-name="theme.mp3" data-kind="audio""#)
+        .assert_see_html(r#"data-name="trailer.mp4" data-kind="video""#)
+        .assert_see_html("data-player");
     Ok(())
 }
 
@@ -283,5 +283,145 @@ async fn uploads_are_capped_per_minute_and_per_hour(app: Application) -> laravel
         }
     }
     assert!(accepted < 10, "the hourly cap let a fourth full batch through");
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_library_can_be_browsed_by_kind(app: Application) -> laravel::Result<()> {
+    let _disk = storage::fake("public")?;
+    let user = User::factory().create().await?;
+    let mp3 = [b"ID3\x03\x00\x00\x00\x00\x00\x0f".as_slice(), &[0u8; 64]].concat();
+
+    app.post("/admin/media")
+        .acting_as(&user)
+        .attach("files[]", Attachment::fake_image("harbour.png", 20, 20))
+        .attach(
+            "files[]",
+            Attachment::from_data(b"%PDF-1.4\n%fake\n".to_vec(), "minutes.pdf"),
+        )
+        .attach("files[]", Attachment::from_data(mp3, "theme.mp3"))
+        .await
+        .assert_valid(&[]);
+
+    app.get("/admin/media?show=images")
+        .acting_as(&user)
+        .await
+        .assert_ok()
+        .assert_see("harbour.png")
+        .assert_dont_see("minutes.pdf")
+        .assert_dont_see("theme.mp3");
+    app.get("/admin/media?show=other")
+        .acting_as(&user)
+        .await
+        .assert_ok()
+        .assert_see("minutes.pdf")
+        .assert_dont_see("harbour.png")
+        .assert_dont_see("theme.mp3");
+    app.get("/admin/media")
+        .acting_as(&user)
+        .await
+        .assert_ok()
+        .assert_see_html(r#"href="/admin/media?show=audio"#)
+        .assert_see("3 items");
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_library_can_be_sorted_by_name(app: Application) -> laravel::Result<()> {
+    let _disk = storage::fake("public")?;
+    let user = User::factory().create().await?;
+
+    app.post("/admin/media")
+        .acting_as(&user)
+        .attach("files[]", Attachment::fake_image("beta.png", 20, 20))
+        .attach("files[]", Attachment::fake_image("alpha.png", 20, 20))
+        .await
+        .assert_valid(&[]);
+
+    app.get("/admin/media")
+        .acting_as(&user)
+        .await
+        .assert_see_in_order(&[r#"data-name="alpha.png""#, r#"data-name="beta.png""#]);
+    app.get("/admin/media?sort=name")
+        .acting_as(&user)
+        .await
+        .assert_see_in_order(&[r#"data-name="alpha.png""#, r#"data-name="beta.png""#]);
+    Ok(())
+}
+
+#[laravel::test]
+async fn only_files_you_may_delete_offer_a_delete_action(app: Application) -> laravel::Result<()> {
+    let _disk = storage::fake("public")?;
+    let owner = User::factory().create().await?;
+    let other = User::factory().create().await?;
+
+    app.post("/admin/media")
+        .acting_as(&owner)
+        .attach("files[]", Attachment::fake_image("mine.png", 20, 20))
+        .await
+        .assert_valid(&[]);
+    let media = Media::query().first().await?.expect("media row was created");
+    let delete = format!(r#"data-delete="/admin/media/{}""#, media.id);
+
+    app.get("/admin/media").acting_as(&owner).await.assert_see_html(&delete);
+    app.get("/admin/media")
+        .acting_as(&other)
+        .await
+        .assert_ok()
+        .assert_see("mine.png")
+        .assert_dont_see_html(&delete);
+    Ok(())
+}
+
+#[laravel::test]
+async fn every_shelf_shows_how_many_files_it_holds(app: Application) -> laravel::Result<()> {
+    let _disk = storage::fake("public")?;
+    let user = User::factory().create().await?;
+    let file = |name: &'static str, mime: &'static str, days_old: i64| {
+        create!(Media {
+            path: format!("media/{name}"),
+            original_name: name,
+            mime,
+            size: 100,
+            uploaded_by: None,
+            created_at: laravel::now().minus(days_old.days()),
+        })
+    };
+    file("old.png", "image/png", 30).await?;
+    file("new.png", "image/png", 0).await?;
+    file("clip.mp4", "video/mp4", 0).await?;
+    file("song.mp3", "audio/mpeg", 0).await?;
+    file("notes.pdf", "application/pdf", 0).await?;
+
+    // All, Recent, then Images, Videos, Audio, Other
+    let counts = [5, 4, 2, 1, 1, 1].map(|n| format!(r#"<span class="browser-count">{n}</span>"#));
+    app.get("/admin/media")
+        .acting_as(&user)
+        .await
+        .assert_ok()
+        .assert_see_in_order(&counts.each_ref().map(String::as_str));
+    Ok(())
+}
+
+#[laravel::test]
+async fn each_uploaded_file_is_recorded_in_the_audit_log(app: Application) -> laravel::Result<()> {
+    let _disk = storage::fake("public")?;
+    let user = User::factory().create().await?;
+
+    app.post("/admin/media")
+        .acting_as(&user)
+        .attach("files[]", Attachment::fake_image("one.png", 10, 10))
+        .attach("files[]", Attachment::fake_image("two.png", 10, 10))
+        .await
+        .assert_valid(&[]);
+
+    for media in Media::all().await? {
+        app.assert_database_has(
+            "audit_logs",
+            json!({ "user_id": user.id, "action": "media.uploaded", "subject_type": "media", "subject_id": media.id }),
+        )
+        .await;
+    }
+    app.assert_database_count("audit_logs", 2).await;
     Ok(())
 }

@@ -4,7 +4,9 @@ use laravel::prelude::*;
 use laravel::rate_limit::Limit;
 use laravel::time::ToSpan;
 
-use crate::http::handlers::admin::{account, content_types, dashboard, entries, media, other_sessions, users};
+use crate::http::handlers::admin::{
+    account, content_types, dashboard, entries, markdown_previews, media, other_sessions, users,
+};
 use crate::http::handlers::{
     forgot_passwords, home, locale, password_resets, published_entries, published_types, sessions,
 };
@@ -69,6 +71,10 @@ pub fn routes(route: &mut Router) {
             route.get("/content-types/{content_type}/entries/{entry}/edit", entries::edit);
             route.put("/content-types/{content_type}/entries/{entry}", entries::update);
             route.delete("/content-types/{content_type}/entries/{entry}", entries::destroy);
+
+            route
+                .post("/markdown-previews", markdown_previews::store)
+                .middleware(Throttle::per_minute(120).bucket("markdown-previews"));
 
             route.get("/media", media::index);
             // Up to 10 files of 20 MB each in one request, above the default 16 MB form limit. That makes each

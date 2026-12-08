@@ -75,6 +75,7 @@ pub async fn store(
         None,
     )
     .await?;
+    ContentType::forget_categories().await?;
 
     Ok(Redirect::to(format!("/admin/content-types/{}/edit", content_type.id)).with("status", "Content type created."))
 }
@@ -107,6 +108,7 @@ pub async fn update(
         None,
     )
     .await?;
+    ContentType::forget_categories().await?;
 
     Ok(Redirect::back().with("status", "Content type saved."))
 }
@@ -122,6 +124,7 @@ pub async fn destroy(content_type: ContentType, Authenticated(user): Authenticat
         None,
     )
     .await?;
+    ContentType::forget_categories().await?;
 
     Ok(Redirect::to("/admin/content-types").with("status", "Content type and its entries deleted."))
 }
