@@ -1,7 +1,8 @@
-use app::models::{ContentType, Entry, FieldDef, FieldKind};
+use app::models::{ContentType, Entry, FieldDef, FieldKind, Media, User};
 use app::support::i18n::Locale;
 use laravel::db::Json;
 use laravel::model::create;
+use laravel::storage;
 use laravel::testing::prelude::*;
 use laravel::time::{Dates, ToSpan};
 use serde_json::json;
@@ -194,5 +195,135 @@ async fn url_fields_only_link_to_web_addresses(app: Application) -> laravel::Res
         .assert_ok()
         .assert_see("javascript:alert(1)")
         .assert_dont_see_html(r#"href="javascript:"#);
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_filtered_list_still_features_the_newest_entry_and_later_pages_skip_it(
+    app: Application,
+) -> laravel::Result<()> {
+    let articles = articles().await?;
+    let now = laravel::now();
+    for n in 1..=11 {
+        let category = if n == 1 { "Guide" } else { "News" };
+        create!(Entry::factory().published() {
+            content_type: &articles,
+            title: format!("Post number {n:02}"),
+            published_at: now.minus((20 - n).days()),
+            data: json!({ "category": category }),
+        })
+        .await?;
+    }
+
+    app.get("/?category=Guide")
+        .await
+        .assert_ok()
+        .assert_see_in_order(&["Latest", "Post number 11", "Post number 01"])
+        .assert_dont_see("Post number 05");
+    app.get("/?page=2")
+        .await
+        .assert_ok()
+        .assert_see("Post number 01")
+        .assert_dont_see("Post number 11");
+    Ok(())
+}
+
+#[laravel::test]
+async fn new_categories_appear_once_their_content_type_is_saved(app: Application) -> laravel::Result<()> {
+    let admin = User::factory().admin().create().await?;
+    let articles = articles().await?;
+    create!(Entry::factory().published() { content_type: &articles }).await?;
+
+    app.get("/")
+        .await
+        .assert_ok()
+        .assert_see_html(r#"href="/?category=Guide""#)
+        .assert_dont_see_html(r#"href="/?category=Recipes""#);
+
+    app.put(format!("/admin/content-types/{}", articles.id))
+        .acting_as(&admin)
+        .form([
+            ("name", "Article"),
+            ("slug", "articles"),
+            ("fields[0][key]", "category"),
+            ("fields[0][label]", "Category"),
+            ("fields[0][kind]", "select"),
+            ("fields[0][options]", "Guide, Recipes"),
+        ])
+        .await
+        .assert_valid(&[]);
+
+    app.get("/")
+        .await
+        .assert_ok()
+        .assert_see_html(r#"href="/?category=Recipes""#)
+        .assert_dont_see_html(r#"href="/?category=News""#);
+    Ok(())
+}
+
+#[laravel::test]
+async fn linked_images_and_entries_render_in_the_readers_language(app: Application) -> laravel::Result<()> {
+    let _disk = storage::fake("public")?;
+    let field = |key: &str, kind| FieldDef {
+        key: key.into(),
+        label: key.into(),
+        kind,
+        required: false,
+        help: None,
+        options: vec![],
+        max_length: None,
+        target_type_id: None,
+    };
+    let fields = Json(vec![
+        field("cover", FieldKind::Media),
+        field("diagram", FieldKind::Media),
+        field("translated", FieldKind::Relation),
+        field("untranslated", FieldKind::Relation),
+    ]);
+    let guides = create!(ContentType::factory() { slug: "guides", fields }).await?;
+    let media = |name: &'static str| {
+        create!(Media {
+            path: format!("media/{name}"),
+            original_name: name,
+            mime: "image/png",
+            size: 100,
+            uploaded_by: None
+        })
+    };
+    let (cover, diagram) = (media("cover.png").await?, media("diagram.png").await?);
+
+    let original =
+        create!(Entry::factory().published() { content_type: &guides, title: "Setup", slug: "setup" }).await?;
+    create!(Entry::factory().published() {
+        content_type: &guides,
+        title: "安裝",
+        slug: "setup",
+        locale: Locale::ZhTw,
+        translation_group: original.translation_group,
+    })
+    .await?;
+    let english_only =
+        create!(Entry::factory().published() { content_type: &guides, title: "Upgrading", slug: "upgrading" }).await?;
+    create!(Entry::factory().published() {
+        content_type: &guides,
+        title: "指南",
+        slug: "guide",
+        locale: Locale::ZhTw,
+        data: json!({
+            "cover": cover.id,
+            "diagram": diagram.id,
+            "translated": original.id,
+            "untranslated": english_only.id,
+        }),
+    })
+    .await?;
+
+    app.get("/zh-TW/content/guides/guide")
+        .await
+        .assert_ok()
+        .assert_see_in_order(&["media/cover.png", "media/diagram.png", "安裝", "Upgrading"])
+        .assert_see_html(r#"href="/zh-TW/content/guides/setup""#)
+        .assert_see_html(r#"href="/content/guides/upgrading""#)
+        .assert_dont_see(">Setup<");
     Ok(())
 }

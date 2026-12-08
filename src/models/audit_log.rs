@@ -1,4 +1,4 @@
-use laravel::model::{create, model};
+use laravel::model::{create, model, row};
 use laravel::time::Timestamp;
 
 #[model]
@@ -37,6 +37,32 @@ impl AuditLog {
             detail,
         })
         .await?;
+
+        Ok(())
+    }
+
+    /// Records the same action on several subjects in one insert, such as a batch of uploads.
+    pub async fn record_each(
+        user_id: i64,
+        action: &str,
+        subject_type: &str,
+        subject_ids: &[i64],
+    ) -> laravel::Result<()> {
+        if subject_ids.is_empty() {
+            return Ok(());
+        }
+
+        let rows = subject_ids.iter().map(|&subject_id| {
+            row!(AuditLog {
+                user_id: Some(user_id),
+                action,
+                subject_type: Some(subject_type),
+                subject_id: Some(subject_id),
+                ip: None::<String>,
+                detail: None::<String>,
+            })
+        });
+        AuditLog::insert(rows).await?;
 
         Ok(())
     }

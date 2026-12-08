@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 
-use laravel::db::Condition;
+use laravel::db::{self, Condition, col};
 use laravel::http::UploadedFile;
 use laravel::model::create;
 use laravel::prelude::*;
@@ -49,6 +49,28 @@ impl Shelf {
     const LIBRARY: [Shelf; 2] = [Shelf::All, Shelf::Recent];
     const KINDS: [Shelf; 4] = [Shelf::Images, Shelf::Videos, Shelf::Audio, Shelf::Other];
 
+    /// How many files every shelf holds, in [`Shelf::LIBRARY`] then [`Shelf::KINDS`] order, counted in one
+    /// round trip: the whole library outside, each other shelf in a subquery.
+    async fn counts() -> laravel::Result<[u64; 6]> {
+        let shelves = Shelf::LIBRARY.into_iter().chain(Shelf::KINDS).skip(1);
+        let subqueries: Vec<_> = shelves
+            .map(|shelf| {
+                db::table("media")
+                    .select([col("*").count()])
+                    .filter(shelf.condition())
+                    .alias(shelf.key())
+            })
+            .collect();
+
+        let counts: (i64, i64, i64, i64, i64, i64) = db::table("media")
+            .select([col("*").count().alias("all")])
+            .add_select(&subqueries)
+            .first()
+            .await?
+            .unwrap_or_default();
+
+        Ok([counts.0, counts.1, counts.2, counts.3, counts.4, counts.5].map(|count| count as u64))
+    }
 
     fn condition(self) -> Option<Condition> {
         let image = || Media::mime.starts_with("image/");
@@ -162,18 +184,15 @@ pub async fn index(
         .sum(Media::size)
         .await?;
 
-    let mut library = Vec::new();
-    let mut kinds = Vec::new();
-    for (shelves, links) in [(&Shelf::LIBRARY[..], &mut library), (&Shelf::KINDS[..], &mut kinds)] {
-        for &shelf in shelves {
-            links.push(ShelfLink {
-                key: shelf.key(),
-                title: shelf.title(),
-                count: Media::query().filter(shelf.condition()).count().await?,
-                current: shelf == filters.show,
-            });
-        }
-    }
+    let counts = Shelf::counts().await?;
+    let link = |(shelf, count): (Shelf, &u64)| ShelfLink {
+        key: shelf.key(),
+        title: shelf.title(),
+        count: *count,
+        current: shelf == filters.show,
+    };
+    let library: Vec<ShelfLink> = Shelf::LIBRARY.into_iter().zip(&counts[..2]).map(link).collect();
+    let kinds: Vec<ShelfLink> = Shelf::KINDS.into_iter().zip(&counts[2..]).map(link).collect();
     let library_is_empty = library[0].count == 0;
 
     let uploader_ids: Vec<i64> = page.items().iter().filter_map(|m| m.uploaded_by).collect();
@@ -242,7 +261,26 @@ pub async fn store(
     let count = form.files.len();
     let mut uploaded = Vec::new();
 
-    for file in &form.files {
+    let stored = store_files(&form.files, &user, &mut uploaded).await;
+    // Logged in one insert, and before any error is returned, so the files that did get stored are on record.
+    let ids: Vec<i64> = uploaded.iter().map(|file| file.id).collect();
+    AuditLog::record_each(user.id, "media.uploaded", "media", &ids).await?;
+    stored?;
+
+    if request.wants_json() {
+        return Ok(Json(json!({ "data": uploaded })).into_response());
+    }
+
+    let status = if count == 1 {
+        "File uploaded.".to_owned()
+    } else {
+        format!("{count} files uploaded.")
+    };
+    Ok(Redirect::back().with("status", status).into_response())
+}
+
+async fn store_files(files: &[UploadedFile], user: &User, uploaded: &mut Vec<Uploaded>) -> laravel::Result<()> {
+    for file in files {
         let original_name: String = file.client_name().chars().take(200).collect();
         let mime = file.content_type().unwrap_or("application/octet-stream").to_string();
         let size = file.size() as i64;
@@ -258,7 +296,6 @@ pub async fn store(
         })
         .await?;
 
-        AuditLog::record(Some(user.id), "media.uploaded", Some(("media", media.id)), None, None).await?;
         uploaded.push(Uploaded {
             id: media.id,
             url: media.url().await?,
@@ -267,16 +304,7 @@ pub async fn store(
         });
     }
 
-    if request.wants_json() {
-        return Ok(Json(json!({ "data": uploaded })).into_response());
-    }
-
-    let status = if count == 1 {
-        "File uploaded.".to_owned()
-    } else {
-        format!("{count} files uploaded.")
-    };
-    Ok(Redirect::back().with("status", status).into_response())
+    Ok(())
 }
 
 pub async fn destroy(media: Media, Authenticated(user): Authenticated<User>) -> laravel::Result<Redirect> {

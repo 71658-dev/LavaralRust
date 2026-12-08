@@ -292,3 +292,39 @@ async fn the_image_picker_keeps_an_older_image_the_entry_uses(app: Application) 
     ));
     Ok(())
 }
+
+#[laravel::test]
+async fn the_link_picker_lists_entries_by_title_and_keeps_the_linked_one(app: Application) -> laravel::Result<()> {
+    let admin = User::factory().admin().create().await?;
+    let guides = create!(ContentType::factory() { slug: "guides" }).await?;
+    let link = FieldDef {
+        key: "see_also".into(),
+        label: "See also".into(),
+        kind: FieldKind::Relation,
+        required: false,
+        help: None,
+        options: vec![],
+        max_length: None,
+        target_type_id: Some(guides.id),
+    };
+    let articles = create!(ContentType::factory() { fields: Json(vec![link]) }).await?;
+    let linked = create!(Entry::factory() { content_type: &guides, title: "Zebra care" }).await?;
+    create!(Entry::factory() { content_type: &guides, title: "Aardvark care" }).await?;
+    create!(Entry::factory() { content_type: &articles, title: "Not a guide" }).await?;
+    let entry = create!(Entry::factory() { content_type: &articles, data: json!({ "see_also": linked.id }) }).await?;
+
+    app.get(format!(
+        "/admin/content-types/{}/entries/{}/edit",
+        articles.id, entry.id
+    ))
+    .acting_as(&admin)
+    .await
+    .assert_ok()
+    .assert_see_in_order(&["Aardvark care", "Zebra care"])
+    .assert_see_html(&format!(
+        r#"<option value="{}" selected>Zebra care</option>"#,
+        linked.id
+    ))
+    .assert_dont_see("Not a guide");
+    Ok(())
+}

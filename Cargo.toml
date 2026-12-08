@@ -27,5 +27,11 @@ debug = "line-tables-only"
 [profile.dev.package."*"]
 debug = false
 
+# Slower release builds for a smaller, faster binary. Panics still unwind, so a panicking handler fails its own
+# request with a 500 instead of taking the whole server down.
+[profile.release]
+lto = "fat"
+codegen-units = 1
+
 [dev-dependencies]
 tokio = { version = "1", features = ["macros", "rt"] }

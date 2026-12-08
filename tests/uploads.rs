@@ -372,3 +372,56 @@ async fn only_files_you_may_delete_offer_a_delete_action(app: Application) -> la
         .assert_dont_see_html(&delete);
     Ok(())
 }
+
+#[laravel::test]
+async fn every_shelf_shows_how_many_files_it_holds(app: Application) -> laravel::Result<()> {
+    let _disk = storage::fake("public")?;
+    let user = User::factory().create().await?;
+    let file = |name: &'static str, mime: &'static str, days_old: i64| {
+        create!(Media {
+            path: format!("media/{name}"),
+            original_name: name,
+            mime,
+            size: 100,
+            uploaded_by: None,
+            created_at: laravel::now().minus(days_old.days()),
+        })
+    };
+    file("old.png", "image/png", 30).await?;
+    file("new.png", "image/png", 0).await?;
+    file("clip.mp4", "video/mp4", 0).await?;
+    file("song.mp3", "audio/mpeg", 0).await?;
+    file("notes.pdf", "application/pdf", 0).await?;
+
+    // All, Recent, then Images, Videos, Audio, Other
+    let counts = [5, 4, 2, 1, 1, 1].map(|n| format!(r#"<span class="browser-count">{n}</span>"#));
+    app.get("/admin/media")
+        .acting_as(&user)
+        .await
+        .assert_ok()
+        .assert_see_in_order(&counts.each_ref().map(String::as_str));
+    Ok(())
+}
+
+#[laravel::test]
+async fn each_uploaded_file_is_recorded_in_the_audit_log(app: Application) -> laravel::Result<()> {
+    let _disk = storage::fake("public")?;
+    let user = User::factory().create().await?;
+
+    app.post("/admin/media")
+        .acting_as(&user)
+        .attach("files[]", Attachment::fake_image("one.png", 10, 10))
+        .attach("files[]", Attachment::fake_image("two.png", 10, 10))
+        .await
+        .assert_valid(&[]);
+
+    for media in Media::all().await? {
+        app.assert_database_has(
+            "audit_logs",
+            json!({ "user_id": user.id, "action": "media.uploaded", "subject_type": "media", "subject_id": media.id }),
+        )
+        .await;
+    }
+    app.assert_database_count("audit_logs", 2).await;
+    Ok(())
+}
