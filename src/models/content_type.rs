@@ -5,6 +5,7 @@ use laravel::time::{Timestamp, ToSpan};
 use serde::{Deserialize, Serialize};
 
 use super::Entry;
+use crate::support::i18n::Locale;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -62,6 +63,10 @@ impl FieldKind {
 pub struct FieldDef {
     pub key: String,
     pub label: String,
+    /// Shown instead of `label` to readers and editors using Traditional Chinese. Optional, so field
+    /// definitions saved before it existed still load.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub label_zh_tw: Option<String>,
     pub kind: FieldKind,
     #[serde(default)]
     pub required: bool,
@@ -73,6 +78,15 @@ pub struct FieldDef {
     pub max_length: Option<u32>,
     #[serde(default)]
     pub target_type_id: Option<i64>,
+}
+
+impl FieldDef {
+    pub fn label_for(&self, locale: Locale) -> &str {
+        match (locale, &self.label_zh_tw) {
+            (Locale::ZhTw, Some(label)) => label,
+            _ => &self.label,
+        }
+    }
 }
 
 #[model]
@@ -134,6 +148,7 @@ impl ContentTypeFactory {
         let fields = Json(vec![FieldDef {
             key: "body".into(),
             label: "Body".into(),
+            label_zh_tw: None,
             kind: FieldKind::RichText,
             required: false,
             help: None,

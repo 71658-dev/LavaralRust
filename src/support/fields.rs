@@ -201,6 +201,7 @@ mod tests {
         FieldDef {
             key: "f".into(),
             label: "F".into(),
+            label_zh_tw: None,
             kind,
             required: false,
             help: None,

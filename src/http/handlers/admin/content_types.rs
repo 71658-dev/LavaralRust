@@ -27,6 +27,7 @@ pub struct ContentTypeForm {
 pub struct FieldRow {
     key: Option<String>,
     label: Option<String>,
+    label_zh_tw: Option<String>,
     kind: Option<String>,
     #[serde(default)]
     required: bool,
@@ -193,6 +194,18 @@ async fn parse_fields(rows: &[FieldRow]) -> laravel::Result<Vec<FieldDef>> {
             );
         }
 
+        let label_zh_tw = row
+            .label_zh_tw
+            .as_deref()
+            .map(str::trim)
+            .filter(|label| !label.is_empty());
+        if label_zh_tw.is_some_and(|label| label.chars().count() > 100) {
+            errors.add(
+                error_key("label_zh_tw"),
+                "Each field needs a label of at most 100 characters.",
+            );
+        }
+
         let kind = row
             .kind
             .as_deref()
@@ -243,6 +256,7 @@ async fn parse_fields(rows: &[FieldRow]) -> laravel::Result<Vec<FieldDef>> {
         defs.push(FieldDef {
             key: key.to_string(),
             label: label.to_string(),
+            label_zh_tw: label_zh_tw.map(String::from),
             kind,
             required: row.required,
             help: row.help.clone().filter(|h| !h.trim().is_empty()),

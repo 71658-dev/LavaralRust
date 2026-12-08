@@ -264,6 +264,7 @@ async fn the_image_picker_keeps_an_older_image_the_entry_uses(app: Application) 
     let cover = FieldDef {
         key: "cover".into(),
         label: "Cover".into(),
+        label_zh_tw: None,
         kind: FieldKind::Media,
         required: false,
         help: None,
@@ -331,6 +332,7 @@ async fn the_link_picker_lists_entries_by_title_and_keeps_the_linked_one(app: Ap
     let link = FieldDef {
         key: "see_also".into(),
         label: "See also".into(),
+        label_zh_tw: None,
         kind: FieldKind::Relation,
         required: false,
         help: None,
@@ -357,5 +359,50 @@ async fn the_link_picker_lists_entries_by_title_and_keeps_the_linked_one(app: Ap
         linked.id
     ))
     .assert_dont_see("Not a guide");
+    Ok(())
+}
+
+#[laravel::test]
+async fn fields_take_an_optional_chinese_label_shown_in_the_chinese_admin(app: Application) -> laravel::Result<()> {
+    let admin = User::factory().admin().create().await?;
+
+    app.post("/admin/content-types")
+        .acting_as(&admin)
+        .form([
+            ("name", "Recipe"),
+            ("slug", "recipes"),
+            ("fields[0][key]", "serves"),
+            ("fields[0][label]", "Serves"),
+            ("fields[0][label_zh_tw]", "份量"),
+            ("fields[0][kind]", "number"),
+            ("fields[1][key]", "notes"),
+            ("fields[1][label]", "Notes"),
+            ("fields[1][label_zh_tw]", "  "),
+            ("fields[1][kind]", "text"),
+        ])
+        .await
+        .assert_valid(&[])
+        .assert_redirect();
+
+    let recipes = ContentType::first_where(ContentType::slug.eq("recipes"))
+        .await?
+        .expect("content type was created");
+    assert_eq!(recipes.field_defs()[0].label_zh_tw.as_deref(), Some("份量"));
+    assert_eq!(recipes.field_defs()[1].label_zh_tw, None);
+
+    let uri = format!("/admin/content-types/{}/entries/create", recipes.id);
+    app.get(&uri)
+        .acting_as(&admin)
+        .with_session(json!({ "locale": "en" }))
+        .await
+        .assert_ok()
+        .assert_see("Serves")
+        .assert_dont_see("份量");
+    app.get(&uri)
+        .acting_as(&admin)
+        .with_session(json!({ "locale": "zh-TW" }))
+        .await
+        .assert_ok()
+        .assert_see_in_order(&["份量", "Notes"]);
     Ok(())
 }
