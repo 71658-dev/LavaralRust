@@ -11,6 +11,7 @@ async fn articles() -> laravel::Result<ContentType> {
     let field = |key: &str, kind, options: &[&str]| FieldDef {
         key: key.into(),
         label: key.into(),
+        label_zh_tw: None,
         kind,
         required: false,
         help: None,
@@ -192,6 +193,7 @@ async fn url_fields_only_link_to_web_addresses(app: Application) -> laravel::Res
     let website = FieldDef {
         key: "website".into(),
         label: "Website".into(),
+        label_zh_tw: None,
         kind: FieldKind::Url,
         required: false,
         help: None,
@@ -281,6 +283,7 @@ async fn linked_images_and_entries_render_in_the_readers_language(app: Applicati
     let field = |key: &str, kind| FieldDef {
         key: key.into(),
         label: key.into(),
+        label_zh_tw: None,
         kind,
         required: false,
         help: None,
@@ -339,5 +342,40 @@ async fn linked_images_and_entries_render_in_the_readers_language(app: Applicati
         .assert_see_html(r#"href="/zh-TW/content/guides/setup""#)
         .assert_see_html(r#"href="/content/guides/upgrading""#)
         .assert_dont_see(">Setup<");
+    Ok(())
+}
+
+#[laravel::test]
+async fn field_labels_follow_the_page_language(app: Application) -> laravel::Result<()> {
+    let field = |key: &str, label: &str, label_zh_tw: Option<&str>| FieldDef {
+        key: key.into(),
+        label: label.into(),
+        label_zh_tw: label_zh_tw.map(String::from),
+        kind: FieldKind::Text,
+        required: false,
+        help: None,
+        options: vec![],
+        max_length: None,
+        target_type_id: None,
+    };
+    let fields = Json(vec![
+        field("price", "Price", Some("價格")),
+        field("colour", "Colour", None),
+    ]);
+    let products = create!(ContentType::factory() { slug: "products", fields }).await?;
+    let data = json!({ "price": "10", "colour": "red" });
+    create!(Entry::factory().published() { content_type: &products, slug: "lamp", data: data.clone() }).await?;
+    create!(Entry::factory().published() { content_type: &products, slug: "lamp", locale: Locale::ZhTw, data }).await?;
+
+    app.get("/content/products/lamp")
+        .await
+        .assert_ok()
+        .assert_see("Price")
+        .assert_dont_see("價格");
+    // Without a Chinese label the field keeps its English one
+    app.get("/zh-TW/content/products/lamp")
+        .await
+        .assert_ok()
+        .assert_see_in_order(&["價格", "Colour"]);
     Ok(())
 }

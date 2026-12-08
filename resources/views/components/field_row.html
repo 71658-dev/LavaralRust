@@ -5,7 +5,7 @@
 {% set options = row.options if row.options is defined and row.options else "" %}
 {% set label = row.label if row.label is defined and row.label else "" %}
 {% set kind_label = (kinds|selectattr("value", "equalto", kind)|first).label %}
-{% set has_error = error('fields.' ~ i ~ '.label') or error('fields.' ~ i ~ '.key') or error('fields.' ~ i ~ '.kind') or error('fields.' ~ i ~ '.max_length') or error('fields.' ~ i ~ '.options') or error('fields.' ~ i ~ '.target_type_id') %}
+{% set has_error = error('fields.' ~ i ~ '.label') or error('fields.' ~ i ~ '.label_zh_tw') or error('fields.' ~ i ~ '.key') or error('fields.' ~ i ~ '.kind') or error('fields.' ~ i ~ '.max_length') or error('fields.' ~ i ~ '.options') or error('fields.' ~ i ~ '.target_type_id') %}
 <div data-field-row class="field-row">
     <div class="field-row-actions">
         <button type="button" class="btn-icon border border-border-strong bg-surface" data-action="up" aria-label="{{ __('Move up') }}">↑</button>
@@ -38,7 +38,12 @@
             </select>
             {{ ui.field_error('fields.' ~ i ~ '.kind') }}
         </div>
-        <div class="md:col-span-2">
+        <div>
+            <label class="label">{{ __("Label in 繁體中文") }} <span class="font-normal text-muted">{{ __("(optional)") }}</span></label>
+            <input class="input" name="fields[{{ i }}][label_zh_tw]" value="{{ row.label_zh_tw if row.label_zh_tw is defined and row.label_zh_tw else '' }}" maxlength="100" lang="zh-TW">
+            {{ ui.field_error('fields.' ~ i ~ '.label_zh_tw') }}
+        </div>
+        <div>
             <label class="label">{{ __("Help text") }} <span class="font-normal text-muted">{{ __("(optional)") }}</span></label>
             <input class="input" name="fields[{{ i }}][help]" value="{{ row.help if row.help is defined and row.help else '' }}" maxlength="255">
         </div>

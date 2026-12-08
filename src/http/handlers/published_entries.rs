@@ -158,7 +158,7 @@ async fn render(def: &FieldDef, value: Option<&Value>, linked: &Linked) -> larav
 
     let mut field = RenderedField {
         key: def.key.clone(),
-        label: def.label.clone(),
+        label: def.label_for(Locale::current()).to_owned(),
         kind: def.kind,
         text: None,
         html: None,

@@ -9,7 +9,7 @@ use laravel::view::View;
 use serde::Serialize;
 use serde_json::Value;
 
-use crate::models::{AuditLog, ContentType, Entry, EntryPolicy, EntryStatus, FieldKind, Media, User};
+use crate::models::{AuditLog, ContentType, Entry, EntryPolicy, EntryStatus, FieldDef, FieldKind, Media, User};
 use crate::support::fields::{self, FieldInput};
 use crate::support::i18n::Locale;
 
@@ -301,7 +301,16 @@ async fn form(content_type: ContentType, draft: Draft, user: &User) -> laravel::
         Some(entry) => user.can(EntryPolicy::delete, entry).await?,
         None => false,
     };
-    let fields = content_type.field_defs().to_vec();
+    // Labels follow the admin's interface language, not the entry's.
+    let interface_locale = Locale::current();
+    let fields: Vec<FieldDef> = content_type
+        .field_defs()
+        .iter()
+        .map(|def| FieldDef {
+            label: def.label_for(interface_locale).to_owned(),
+            ..def.clone()
+        })
+        .collect();
     let translations = match &entry {
         Some(entry) => translation_links(&content_type, entry, user).await?,
         None => Vec::new(),

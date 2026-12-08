@@ -16,13 +16,13 @@ pub async fn database() -> laravel::Result<()> {
     }
 
     let fields = Json(vec![
-        field("summary", "Summary", FieldKind::Textarea, false),
-        field("body", "Body", FieldKind::RichText, true),
-        field("cover", "Cover image", FieldKind::Media, false),
-        field("published_on", "Published on", FieldKind::Date, false),
+        field("summary", "Summary", "摘要", FieldKind::Textarea, false),
+        field("body", "Body", "內文", FieldKind::RichText, true),
+        field("cover", "Cover image", "封面圖片", FieldKind::Media, false),
+        field("published_on", "Published on", "發布日期", FieldKind::Date, false),
         FieldDef {
             options: vec!["News".into(), "Guide".into(), "Opinion".into()],
-            ..field("category", "Category", FieldKind::Select, false)
+            ..field("category", "Category", "分類", FieldKind::Select, false)
         },
     ]);
 
@@ -72,10 +72,11 @@ pub async fn database() -> laravel::Result<()> {
     Ok(())
 }
 
-fn field(key: &str, label: &str, kind: FieldKind, required: bool) -> FieldDef {
+fn field(key: &str, label: &str, label_zh_tw: &str, kind: FieldKind, required: bool) -> FieldDef {
     FieldDef {
         key: key.into(),
         label: label.into(),
+        label_zh_tw: Some(label_zh_tw.into()),
         kind,
         required,
         help: None,

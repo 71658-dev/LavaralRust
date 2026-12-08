@@ -166,6 +166,7 @@ async fn image_fields_only_accept_images(app: Application) -> laravel::Result<()
     let cover = FieldDef {
         key: "cover".into(),
         label: "Cover".into(),
+        label_zh_tw: None,
         kind: FieldKind::Media,
         required: false,
         help: None,
