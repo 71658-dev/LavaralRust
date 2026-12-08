@@ -50,7 +50,7 @@
         @apply inline-flex size-(--control-h) items-center justify-center rounded-[9px];
     }
     .btn-link {
-        @apply text-sm font-semibold text-accent underline-offset-4 hover:text-accent-hover hover:underline;
+        @apply inline-flex min-h-6 items-center text-sm font-semibold text-accent underline-offset-4 hover:text-accent-hover hover:underline;
     }
 
     /* Forms */
@@ -611,7 +611,39 @@
         @apply mb-1 flex flex-wrap gap-2 text-sm text-muted;
     }
     .breadcrumb a {
-        @apply hover:text-accent;
+        @apply inline-flex min-h-6 items-center hover:text-accent;
+    }
+
+    /* Hidden until a keyboard user tabs to it, then pinned top-left above everything */
+    .skip-link {
+        @apply sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-md focus:bg-ink focus:px-4 focus:py-2.5 focus:text-sm focus:font-semibold focus:text-white;
+    }
+
+    /* Content type editor: one block per field, folded to a summary line once saved */
+    .field-row {
+        @apply relative rounded-md border border-border bg-surface-sunken p-4;
+    }
+    .field-row-actions {
+        @apply absolute top-3 right-3 flex gap-1;
+    }
+    .field-row-summary {
+        @apply flex min-h-(--control-h) cursor-pointer list-none flex-wrap items-center gap-x-3 gap-y-1 pr-44;
+    }
+    .field-row-summary::-webkit-details-marker {
+        display: none;
+    }
+    .field-row-summary::before {
+        content: '';
+        @apply size-2 shrink-0 border-r-2 border-b-2 border-muted transition-transform;
+        transform: rotate(-45deg);
+    }
+    details[open] > .field-row-summary::before {
+        transform: rotate(45deg);
+    }
+
+    /* Thumbnail of the image chosen in an entry's media field */
+    .media-preview {
+        @apply mt-3 aspect-video w-full max-w-xs rounded-md border border-border bg-surface-sunken object-cover;
     }
 
     /* Brand mark shared by public header, admin sidebar and login */
@@ -692,7 +724,7 @@
         @apply font-display text-[36px] leading-[1.05] font-bold tracking-[-0.025em] sm:text-[52px];
     }
     .hero-panel {
-        @apply flex min-h-80 flex-col justify-between gap-6 bg-ink p-10 font-mono text-sm leading-[1.8] text-[#ede9e2];
+        @apply hidden min-h-80 flex-col justify-between gap-6 bg-ink p-10 font-mono text-sm leading-[1.8] text-[#ede9e2] sm:flex;
     }
 
     /* Home and type listings: one row per entry */

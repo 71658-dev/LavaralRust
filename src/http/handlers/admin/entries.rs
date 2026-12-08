@@ -32,6 +32,9 @@ pub struct EntryForm {
 #[laravel::query]
 pub struct EntryFilters {
     locale: Option<Locale>,
+    status: Option<EntryStatus>,
+    #[validate(max_length(200))]
+    search: Option<String>,
 }
 
 #[laravel::query]
@@ -53,6 +56,8 @@ struct TranslationLink {
 struct Choice {
     id: i64,
     label: String,
+    /// Images only: shown beside the picker so the editor sees what they chose.
+    preview: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -74,9 +79,16 @@ pub async fn index(
     Authenticated(user): Authenticated<User>,
     Query(filters): Query<EntryFilters>,
 ) -> laravel::Result<View> {
+    let search = filters
+        .search
+        .as_deref()
+        .map(str::trim)
+        .filter(|search| !search.is_empty());
     let page = Entry::query()
         .filter(Entry::content_type_id.eq(content_type.id))
         .filter(filters.locale.map(|locale| Entry::locale.eq(locale)))
+        .filter(filters.status.map(|status| Entry::status.eq(status)))
+        .filter(search.map(|search| Entry::title.contains(search)))
         .with(Entry::author)
         .order_by(Entry::updated_at.desc())
         .order_by(Entry::id.desc())
@@ -103,10 +115,12 @@ pub async fn index(
     }
     let entries = page.map(|entry| entry.id);
     let locale_filter = filters.locale.map(Locale::code);
+    let status_filter = filters.status;
+    let search = search.map(str::to_owned);
 
     Ok(view(
         "admin.entries.index",
-        data! { content_type, entries, rows, locale_filter },
+        data! { content_type, entries, rows, locale_filter, status_filter, search },
     ))
 }
 
@@ -308,11 +322,33 @@ async fn form(content_type: ContentType, draft: Draft, user: &User) -> laravel::
 async fn media_choices(current: Option<i64>) -> laravel::Result<Vec<Choice>> {
     let images = || {
         db::table("media")
-            .select(["id", "original_name"])
+            .select(["id", "original_name", "path"])
             .filter(Media::mime.starts_with("image/"))
     };
 
-    choices(images().order_by(Media::id.desc()), images(), current).await
+    let mut rows: Vec<(i64, String, String)> = images().order_by(Media::id.desc()).limit(200).get().await?;
+    if let Some(id) = current
+        && !rows.iter().any(|(listed_id, ..)| *listed_id == id)
+    {
+        rows.extend(
+            images()
+                .filter(col("id").eq(id))
+                .first::<(i64, String, String)>()
+                .await?,
+        );
+    }
+
+    let disk = laravel::storage::disk("public")?;
+    let mut choices = Vec::with_capacity(rows.len());
+    for (id, label, path) in rows {
+        choices.push(Choice {
+            id,
+            label,
+            preview: Some(disk.url(&path).await?),
+        });
+    }
+
+    Ok(choices)
 }
 
 /// The entries a relation can link to, plus the one it already links to, for the same reason...
@@ -336,7 +372,14 @@ async fn choices(listed: db::Builder, all: db::Builder, current: Option<i64>) ->
         rows.extend(all.filter(col("id").eq(id)).first::<(i64, String)>().await?);
     }
 
-    Ok(rows.into_iter().map(|(id, label)| Choice { id, label }).collect())
+    Ok(rows
+        .into_iter()
+        .map(|(id, label)| Choice {
+            id,
+            label,
+            preview: None,
+        })
+        .collect())
 }
 
 async fn translation_links(

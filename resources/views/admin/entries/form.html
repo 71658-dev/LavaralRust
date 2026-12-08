@@ -72,15 +72,19 @@
                             <textarea class="input {{ 'input-error' if has_error }}" id="{{ id }}" name="{{ name }}" rows="4" {% if f.max_length %}maxlength="{{ f.max_length }}"{% endif %}>{{ value }}</textarea>
                         {% elif f.kind in ["select", "media", "relation"] %}
                             <label class="label" for="{{ id }}">{{ field_label }}</label>
-                            <select class="input {{ 'input-error' if has_error }}" id="{{ id }}" name="{{ name }}">
+                            <select class="input {{ 'input-error' if has_error }}" id="{{ id }}" name="{{ name }}" {% if f.kind == "media" %}data-media-select{% endif %}>
                                 <option value="">—</option>
                                 {% if f.kind == "select" %}
                                     {% for option in f.options %}<option value="{{ option }}" {% if option == value|string %}selected{% endif %}>{{ option }}</option>{% endfor %}
                                 {% else %}
-                                    {% for c in choices[f.key] %}<option value="{{ c.id }}" {% if c.id|string == value|string %}selected{% endif %}>{{ c.label }}</option>{% endfor %}
+                                    {% for c in choices[f.key] %}<option value="{{ c.id }}"{% if c.preview %} data-preview="{{ c.preview }}"{% endif %}{% if c.id|string == value|string %} selected{% endif %}>{{ c.label }}</option>{% endfor %}
                                 {% endif %}
                             </select>
-                            {% if f.kind == "media" %}<p class="help"><a href="/admin/media" class="btn-link">{{ __("Upload images in the media library") }}</a></p>{% endif %}
+                            {% if f.kind == "media" %}
+                                {% set chosen = choices[f.key]|selectattr("id", "equalto", value|int if value else 0)|first %}
+                                <img {% if chosen %}src="{{ chosen.preview }}"{% else %}hidden{% endif %} alt="" class="media-preview" data-media-preview>
+                                <p class="help"><a href="/admin/media" class="btn-link">{{ __("Upload images in the media library") }}</a></p>
+                            {% endif %}
                         {% else %}
                             <label class="label" for="{{ id }}">{{ field_label }}</label>
                             {% set types = {"number": "number", "date": "date", "datetime": "datetime-local", "email": "email", "url": "url"} %}

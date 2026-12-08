@@ -15,6 +15,7 @@
     {{ vite("resources/js/admin.js") }}
 </head>
 <body>
+<a href="#main" class="skip-link">{{ __("Skip to main content") }}</a>
 <div class="admin-shell">
     <aside class="admin-sidebar">
         <a href="/admin" class="flex items-center gap-2.5 px-2.5 py-1.5 text-white">
@@ -49,7 +50,7 @@
         </div>
     </aside>
 
-    <main class="admin-main">
+    <main id="main" tabindex="-1" class="admin-main">
         {{ ui.flash() }}
         {% block content %}{% endblock %}
     </main>
