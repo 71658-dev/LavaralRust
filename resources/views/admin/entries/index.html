@@ -22,7 +22,27 @@
     {% endfor %}
 </nav>
 
-<div class="card overflow-x-auto p-0">
+{# Phones get one card per entry; the table needs more width than they have #}
+<ul class="flex flex-col gap-3 md:hidden">
+    {% for row in rows %}
+        <li class="card flex flex-col gap-3 p-4">
+            <div class="flex min-w-0 flex-col gap-0.5">
+                <span class="font-semibold">{{ row.title }}</span>
+                <span class="truncate font-mono text-xs text-muted">{{ row.slug }}</span>
+            </div>
+            <div class="flex flex-wrap items-center gap-1.5">{{ ui.locale_badge(row.locale) }}{{ ui.status_badge(row.status) }}</div>
+            <p class="text-[13px] text-muted">{% if row.author %}{{ row.author }} · {% endif %}{{ row.updated_at|date("%Y-%m-%d %H:%M") }}</p>
+            <div class="flex gap-2">
+                {% if row.can_view %}<a href="{{ base }}/{{ row.id }}/edit" class="btn min-h-10 flex-1 text-sm">{{ __("Edit") if row.can_edit else __("Details") }}</a>{% endif %}
+                {% if row.status == "published" %}<a href="{{ row.public_url }}" class="btn min-h-10 flex-1 text-sm">{{ __("View") }}</a>{% endif %}
+            </div>
+        </li>
+    {% else %}
+        <li class="card p-4 text-muted">{{ __("No entries yet.") }}</li>
+    {% endfor %}
+</ul>
+
+<div class="card hidden overflow-x-auto p-0 md:block">
     <table class="table">
         <thead><tr><th>{{ __("Title") }}</th><th>{{ __("Language") }}</th><th>{{ __("Status") }}</th><th>{{ __("Author") }}</th><th>{{ __("Updated") }}</th><th></th></tr></thead>
         <tbody>

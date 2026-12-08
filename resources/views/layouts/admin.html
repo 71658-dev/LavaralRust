@@ -16,35 +16,40 @@
 </head>
 <body>
 <div class="admin-shell">
-    <aside class="admin-sidebar">
-        <a href="/admin" class="flex items-center gap-2.5 px-2.5 py-1.5 text-white">
-            <span class="logo-mark" aria-hidden="true">R</span>
-            <span class="font-display text-lg font-bold">{{ app_name }}</span>
-        </a>
+    <aside class="admin-sidebar" data-admin-sidebar>
+        <div class="flex items-center">
+            <a href="/admin" class="flex items-center gap-2.5 px-2.5 py-1.5 text-white">
+                <span class="logo-mark" aria-hidden="true">R</span>
+                <span class="font-display text-lg font-bold">{{ app_name }}</span>
+            </a>
+            <button type="button" class="admin-menu-toggle" aria-controls="admin-menu" aria-expanded="false" aria-label="{{ __('Menu') }}" hidden data-admin-menu-toggle>{{ icons.icon("menu") }}</button>
+        </div>
 
-        <nav aria-label="{{ __('Admin') }}" class="flex flex-col gap-0.5">
-            {{ nav_link("/admin", "Dashboard", "dashboard", active == "dashboard") }}
-            {{ nav_link("/admin#content-types", "Content", "content", active == "content") }}
-            {{ nav_link("/admin/media", "Media", "media", active == "media") }}
-            {% if auth_user.role == "admin" %}
-                {{ nav_link("/admin/content-types", "Content types", "layers", active == "content-types") }}
-                {{ nav_link("/admin/users", "Users", "users", active == "users") }}
-            {% endif %}
-        </nav>
+        <div id="admin-menu" class="admin-menu">
+            <nav aria-label="{{ __('Admin') }}" class="flex flex-col gap-0.5">
+                {{ nav_link("/admin", "Dashboard", "dashboard", active == "dashboard") }}
+                {{ nav_link("/admin#content-types", "Content", "content", active == "content") }}
+                {{ nav_link("/admin/media", "Media", "media", active == "media") }}
+                {% if auth_user.role == "admin" %}
+                    {{ nav_link("/admin/content-types", "Content types", "layers", active == "content-types") }}
+                    {{ nav_link("/admin/users", "Users", "users", active == "users") }}
+                {% endif %}
+            </nav>
 
-        <div class="mt-auto flex flex-col gap-2 border-t border-(--sidebar-divider) pt-4">
-            <div class="px-1.5">{{ ui.locale_switcher(locales, locale, tone="dark") }}</div>
-            {{ nav_link(locale_url("/"), "View site", "external", false) }}
-            <div class="flex items-center gap-2.5 px-2.5 py-2">
-                <span class="flex size-[34px] shrink-0 items-center justify-center rounded-full bg-accent-on-dark text-sm font-semibold text-ink" aria-hidden="true">{{ auth_user.name|first|upper }}</span>
-                <a href="/admin/account" class="flex min-w-0 flex-1 flex-col leading-snug" {% if active == "account" %}aria-current="page"{% endif %}>
-                    <span class="truncate text-sm font-semibold text-white">{{ auth_user.name }}</span>
-                    <span class="text-xs text-(--sidebar-muted)">{{ __("role." ~ auth_user.role) }}</span>
-                </a>
-                <form method="POST" action="/logout">
-                    {{ csrf_field() }}
-                    <button type="submit" class="btn-icon hover:bg-(--sidebar-active-bg) hover:text-white" aria-label="{{ __('Log out') }}" title="{{ __('Log out') }}">{{ icons.icon("logout") }}</button>
-                </form>
+            <div class="mt-auto flex flex-col gap-2 border-t border-(--sidebar-divider) pt-4">
+                <div class="px-1.5">{{ ui.locale_switcher(locales, locale, tone="dark") }}</div>
+                {{ nav_link(locale_url("/"), "View site", "external", false) }}
+                <div class="flex items-center gap-2.5 px-2.5 py-2">
+                    <span class="flex size-[34px] shrink-0 items-center justify-center rounded-full bg-accent-on-dark text-sm font-semibold text-ink" aria-hidden="true">{{ auth_user.name|first|upper }}</span>
+                    <a href="/admin/account" class="flex min-w-0 flex-1 flex-col leading-snug" {% if active == "account" %}aria-current="page"{% endif %}>
+                        <span class="truncate text-sm font-semibold text-white">{{ auth_user.name }}</span>
+                        <span class="text-xs text-(--sidebar-muted)">{{ __("role." ~ auth_user.role) }}</span>
+                    </a>
+                    <form method="POST" action="/logout">
+                        {{ csrf_field() }}
+                        <button type="submit" class="btn-icon hover:bg-(--sidebar-active-bg) hover:text-white" aria-label="{{ __('Log out') }}" title="{{ __('Log out') }}">{{ icons.icon("logout") }}</button>
+                    </form>
+                </div>
             </div>
         </div>
     </aside>
