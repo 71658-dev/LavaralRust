@@ -286,10 +286,41 @@ async fn the_image_picker_keeps_an_older_image_the_entry_uses(app: Application) 
     .acting_as(&admin)
     .await
     .assert_ok()
-    .assert_see_html(&format!(
-        r#"<option value="{}" selected>oldest.png</option>"#,
-        oldest.id
-    ));
+    .assert_see_html(&format!(r#"<option value="{}" data-preview="#, oldest.id))
+    .assert_see_html(r#"selected>oldest.png</option>"#)
+    .assert_see_html(r#"media/oldest.png" alt="" class="media-preview""#);
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_entry_list_searches_titles_and_filters_by_status(app: Application) -> laravel::Result<()> {
+    let admin = User::factory().admin().create().await?;
+    let content_type = ContentType::factory().create().await?;
+    create!(Entry::factory().published() { content_type: &content_type, title: "Spring launch" }).await?;
+    create!(Entry::factory() { content_type: &content_type, title: "Spring draft" }).await?;
+    create!(Entry::factory().published() { content_type: &content_type, title: "Autumn notes" }).await?;
+    let uri = format!("/admin/content-types/{}/entries", content_type.id);
+
+    app.get(format!("{uri}?search=spring"))
+        .acting_as(&admin)
+        .await
+        .assert_ok()
+        .assert_see("Spring launch")
+        .assert_see("Spring draft")
+        .assert_dont_see("Autumn notes");
+
+    app.get(format!("{uri}?search=spring&status=draft"))
+        .acting_as(&admin)
+        .await
+        .assert_ok()
+        .assert_see("Spring draft")
+        .assert_dont_see("Spring launch");
+
+    app.get(format!("{uri}?search=winter"))
+        .acting_as(&admin)
+        .await
+        .assert_ok()
+        .assert_see("No entries match.");
     Ok(())
 }
 

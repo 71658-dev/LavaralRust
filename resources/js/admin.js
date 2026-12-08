@@ -57,11 +57,39 @@ if (editor) {
         renumber();
     });
 
+    // Keeps a folded row's summary line in step with what is typed in it.
+    const syncSummary = (row) => {
+        const label = row.querySelector('[data-label]')?.value.trim();
+        const kind = row.querySelector('[data-kind]');
+        row.querySelector('[data-summary-label]').textContent = label || '—';
+        row.querySelector('[data-summary-kind]').textContent = kind.options[kind.selectedIndex]?.text ?? '';
+        row.querySelector('[data-summary-required]').hidden = !row.querySelector('[data-required]')?.checked;
+    };
+
     editor.addEventListener('change', (event) => {
+        const row = event.target.closest('[data-field-row]');
+        if (!row) return;
         if (event.target.matches('[data-kind]')) {
-            syncKindOptions(event.target.closest('[data-field-row]'));
+            syncKindOptions(row);
+        }
+        syncSummary(row);
+    });
+
+    editor.addEventListener('input', (event) => {
+        if (event.target.matches('[data-label]')) {
+            syncSummary(event.target.closest('[data-field-row]'));
         }
     });
+
+    // A folded row can't show the browser's message for a field it hides, so open it first.
+    editor.addEventListener(
+        'invalid',
+        (event) => {
+            const details = event.target.closest('[data-field-details]');
+            if (details) details.open = true;
+        },
+        true,
+    );
 
     list.querySelectorAll('[data-field-row]').forEach(syncKindOptions);
     editor.closest('form').addEventListener('submit', renumber);
@@ -749,6 +777,18 @@ editors.forEach((editor) => {
 
     toolbar.hidden = false;
     modes.hidden = false;
+});
+
+// An entry's media field shows a thumbnail of the chosen image.
+document.addEventListener('change', (event) => {
+    const select = event.target.closest('[data-media-select]');
+    if (!select) return;
+
+    const preview = select.parentElement.querySelector('[data-media-preview]');
+    const url = select.selectedOptions[0]?.dataset.preview;
+    preview.hidden = !url;
+    if (url) preview.src = url;
+    else preview.removeAttribute('src');
 });
 
 // Stacked on a narrow screen, the sidebar collapses to its brand row and a menu button.

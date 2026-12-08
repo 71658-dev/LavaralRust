@@ -15,12 +15,35 @@
     </div>
 </div>
 
-<nav class="mb-4 flex flex-wrap gap-1" aria-label="{{ __('Language') }}">
-    <a href="{{ base }}" class="btn min-h-10 text-sm {{ 'btn-dark' if not locale_filter }}" {% if not locale_filter %}aria-current="page"{% endif %}>{{ __("All languages") }}</a>
-    {% for option in locales %}
-        <a href="{{ base }}?locale={{ option.code }}" lang="{{ option.code }}" class="btn min-h-10 text-sm {{ 'btn-dark' if locale_filter == option.code }}" {% if locale_filter == option.code %}aria-current="page"{% endif %}>{{ option.label }}</a>
-    {% endfor %}
-</nav>
+{% macro filter_url(locale, status, search) -%}
+    {%- set parts = (["locale=" ~ locale] if locale else []) + (["status=" ~ status] if status else []) + (["search=" ~ search|urlencode] if search else []) -%}
+    {{ base }}{% if parts %}?{{ parts|join("&") }}{% endif %}
+{%- endmacro %}
+{% set filtering = locale_filter or status_filter or search %}
+
+<div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+    <div class="flex flex-wrap gap-x-4 gap-y-2">
+        <nav class="flex flex-wrap gap-1" aria-label="{{ __('Language') }}">
+            <a href="{{ filter_url(none, status_filter, search) }}" class="btn min-h-10 text-sm {{ 'btn-dark' if not locale_filter }}" {% if not locale_filter %}aria-current="page"{% endif %}>{{ __("All languages") }}</a>
+            {% for option in locales %}
+                <a href="{{ filter_url(option.code, status_filter, search) }}" lang="{{ option.code }}" class="btn min-h-10 text-sm {{ 'btn-dark' if locale_filter == option.code }}" {% if locale_filter == option.code %}aria-current="page"{% endif %}>{{ option.label }}</a>
+            {% endfor %}
+        </nav>
+        <nav class="flex flex-wrap gap-1" aria-label="{{ __('Status') }}">
+            <a href="{{ filter_url(locale_filter, none, search) }}" class="btn min-h-10 text-sm {{ 'btn-dark' if not status_filter }}" {% if not status_filter %}aria-current="page"{% endif %}>{{ __("All statuses") }}</a>
+            {% for status in ["draft", "published"] %}
+                <a href="{{ filter_url(locale_filter, status, search) }}" class="btn min-h-10 text-sm {{ 'btn-dark' if status_filter == status }}" {% if status_filter == status %}aria-current="page"{% endif %}>{{ __(status|capitalize) }}</a>
+            {% endfor %}
+        </nav>
+    </div>
+    <form method="GET" action="{{ base }}" role="search" class="flex gap-2">
+        {% if locale_filter %}<input type="hidden" name="locale" value="{{ locale_filter }}">{% endif %}
+        {% if status_filter %}<input type="hidden" name="status" value="{{ status_filter }}">{% endif %}
+        <label for="entry-search" class="sr-only">{{ __("Search") }}</label>
+        <input id="entry-search" type="search" name="search" value="{{ search or '' }}" maxlength="200" placeholder="{{ __('Search by title…') }}" class="input min-h-10 w-56 py-1.5 text-sm">
+        <button type="submit" class="btn min-h-10 text-sm">{{ __("Search") }}</button>
+    </form>
+</div>
 
 {# Phones get one card per entry; the table needs more width than they have #}
 <ul class="flex flex-col gap-3 md:hidden">
@@ -38,7 +61,7 @@
             </div>
         </li>
     {% else %}
-        <li class="card p-4 text-muted">{{ __("No entries yet.") }}</li>
+        <li class="card p-4 text-muted">{% if filtering %}{{ __("No entries match.") }} <a href="{{ base }}" class="btn-link">{{ __("Clear filters") }}</a>{% else %}{{ __("No entries yet.") }}{% endif %}</li>
     {% endfor %}
 </ul>
 
@@ -59,7 +82,7 @@
                 </td>
             </tr>
         {% else %}
-            <tr><td colspan="6" class="text-muted">{{ __("No entries yet.") }}</td></tr>
+            <tr><td colspan="6" class="text-muted">{% if filtering %}{{ __("No entries match.") }} <a href="{{ base }}" class="btn-link">{{ __("Clear filters") }}</a>{% else %}{{ __("No entries yet.") }}{% endif %}</td></tr>
         {% endfor %}
         </tbody>
     </table>

@@ -9,6 +9,7 @@
     {{ vite("resources/css/app.css") }}
 </head>
 <body>
+<a href="#main" class="skip-link">{{ __("Skip to main content") }}</a>
 <div class="flex min-h-screen flex-col">
     <header class="border-b border-border">
         <div class="site-container flex flex-wrap items-center justify-between gap-4 py-[18px]">
@@ -18,13 +19,12 @@
             </a>
             <nav aria-label="{{ __('Main') }}" class="flex flex-wrap items-center gap-1 text-[15px] font-medium">
                 <a href="{{ locale_url('/') }}" class="site-nav-link" {% if active == "latest" %}aria-current="page"{% endif %}>{{ __("Latest") }}</a>
-                <a href="{{ '/admin' if auth_user is defined and auth_user else '/login' }}" class="ml-2 inline-flex min-h-(--control-h) items-center rounded-[8px] border border-border-strong bg-surface px-4 hover:border-ink-2">{{ __("Admin") }}</a>
             </nav>
             <div class="w-full sm:w-auto">{{ ui.locale_switcher(alternates if alternates is defined else locales, locale) }}</div>
         </div>
     </header>
 
-    <main class="site-container flex-1 pt-14 pb-20">
+    <main id="main" tabindex="-1" class="site-container flex-1 pt-14 pb-20">
         {{ ui.flash() }}
         {% block content %}{% endblock %}
     </main>
@@ -32,7 +32,10 @@
     <footer class="border-t border-border">
         <div class="site-container flex flex-wrap justify-between gap-3 py-7 text-sm text-muted">
             <span>© {{ app_name }}</span>
-            <span class="font-mono text-[13px]">{{ __("Runs on Laravel for Rust") }}</span>
+            <span class="flex flex-wrap items-center gap-4">
+                <span class="font-mono text-[13px]">{{ __("Runs on Laravel for Rust") }}</span>
+                <a href="{{ '/admin' if auth_user is defined and auth_user else '/login' }}" class="inline-flex min-h-6 items-center hover:text-accent">{{ __("Admin") }}</a>
+            </span>
         </div>
     </footer>
 </div>
