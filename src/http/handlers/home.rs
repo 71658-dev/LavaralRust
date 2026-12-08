@@ -78,12 +78,34 @@ pub async fn index(Query(filters): Query<HomeFilters>, request: Request) -> lara
     let categories = ContentType::categories().await?;
     let category = filters.category;
     let alternates = Alternate::all(|other| other.url("/"));
+    let elsewhere = match featured {
+        Some(_) => Vec::new(),
+        None => languages_with_content(locale).await?,
+    };
 
     Ok(view(
         "site.index",
-        data! { entries, featured, categories, category, alternates },
+        data! { entries, featured, categories, category, alternates, elsewhere },
     )
     .into_response())
+}
+
+/// The other languages that have something published, offered to readers of an empty one.
+async fn languages_with_content(locale: Locale) -> laravel::Result<Vec<Alternate>> {
+    let mut languages = Vec::new();
+
+    for other in Locale::ALL.into_iter().filter(|other| *other != locale) {
+        let published = Entry::locale.eq(other) & Entry::is_published();
+        if Entry::query().filter(published).exists().await? {
+            languages.push(Alternate {
+                code: other.code(),
+                label: other.label(),
+                url: other.url("/"),
+            });
+        }
+    }
+
+    Ok(languages)
 }
 
 async fn cover_url(entry: &Entry) -> laravel::Result<Option<String>> {

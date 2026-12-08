@@ -34,7 +34,21 @@ async fn the_home_page_renders(app: Application) {
     app.get("/")
         .await
         .assert_ok()
-        .assert_see("Nothing has been published yet.");
+        .assert_see("Nothing has been published in this language yet.")
+        .assert_dont_see("Switch to");
+}
+
+#[laravel::test]
+async fn an_empty_language_offers_the_languages_that_have_content(app: Application) -> laravel::Result<()> {
+    Entry::factory().published().create().await?;
+
+    app.get("/zh-TW")
+        .await
+        .assert_ok()
+        .assert_see("這個語言還沒有發布任何內容。")
+        .assert_see("切換到 English")
+        .assert_see_html(r#"name="to" value="/""#);
+    Ok(())
 }
 
 #[laravel::test]

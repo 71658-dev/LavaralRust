@@ -22,13 +22,20 @@
     body {
         @apply bg-bg font-body text-ink antialiased;
     }
+    /* Focus is ink, not the accent: the accent marks errors, so a focused field must not look invalid */
     input:focus,
     textarea:focus,
-    select:focus,
+    select:focus {
+        outline: 2px solid color-mix(in srgb, var(--color-ink) 18%, transparent);
+        outline-offset: 0;
+    }
     button:focus-visible,
     a:focus-visible {
-        outline: 2px solid var(--color-accent);
-        outline-offset: 1px;
+        outline: 2px solid var(--color-ink);
+        outline-offset: 2px;
+    }
+    .admin-sidebar :focus-visible {
+        outline-color: var(--color-accent-on-dark);
     }
 }
 
@@ -58,13 +65,15 @@
         @apply mb-1.5 block text-sm font-semibold text-ink;
     }
     .input {
-        @apply block min-h-(--control-h) w-full rounded-md border border-border-strong bg-surface px-3.5 py-2 text-[15px] text-ink placeholder:text-muted read-only:bg-surface-sunken focus:border-accent;
+        @apply block min-h-(--control-h) w-full rounded-md border border-border-strong bg-surface px-3.5 py-2 text-[15px] text-ink placeholder:text-muted read-only:bg-surface-sunken focus:border-ink;
     }
     textarea.input {
         @apply py-3 leading-normal;
     }
-    .input-error {
+    .input-error,
+    .input-error:focus {
         @apply border-accent;
+        outline-color: color-mix(in srgb, var(--color-accent) 25%, transparent);
     }
     .help {
         @apply mt-1.5 text-[13px] text-muted;
@@ -231,7 +240,7 @@
         @apply border-0 bg-transparent font-medium text-ink;
     }
     .browser-search {
-        @apply h-9 w-[240px] max-w-full rounded-lg border border-border-strong bg-surface pr-3 pl-8 text-sm placeholder:text-muted focus:border-accent;
+        @apply h-9 w-[240px] max-w-full rounded-lg border border-border-strong bg-surface pr-3 pl-8 text-sm placeholder:text-muted focus:border-ink;
     }
     .browser-info-toggle {
         @apply flex size-9 items-center justify-center rounded-lg border border-border-strong bg-surface text-ink;
@@ -544,7 +553,7 @@
 
     /* Markdown editor: a toolbar over the text, with a Preview that renders it as the site will */
     .md-frame {
-        @apply overflow-hidden rounded-md border border-border-strong bg-surface focus-within:border-accent;
+        @apply overflow-hidden rounded-md border border-border-strong bg-surface focus-within:border-ink;
     }
     [data-dragging] > .md-frame {
         @apply border-accent bg-accent-soft;
@@ -651,7 +660,8 @@
         @apply flex size-7 shrink-0 items-center justify-center rounded-[7px] bg-accent font-mono text-sm font-medium text-white;
     }
 
-    /* Admin shell: sidebar stacks above content once the viewport can't fit both */
+    /* Admin shell: sidebar stacks above content once the viewport can't fit both.
+       Stacked, admin.js collapses it to the brand row and a menu button. */
     .admin-shell {
         @apply flex min-h-screen flex-wrap;
     }
@@ -668,6 +678,31 @@
             height: 100dvh;
             align-self: flex-start;
             overflow-y: auto;
+        }
+    }
+    .admin-menu {
+        @apply flex flex-1 flex-col gap-6;
+    }
+    .admin-menu-toggle {
+        @apply ml-auto inline-flex size-(--control-h) items-center justify-center rounded-[9px] text-white hover:bg-(--sidebar-active-bg);
+    }
+    @media (max-width: 819.98px) {
+        .admin-shell {
+            align-content: flex-start;
+        }
+        .admin-sidebar[data-collapsible] {
+            @apply gap-0 py-3;
+        }
+        .admin-sidebar[data-collapsible][data-open] .admin-menu {
+            @apply pt-4;
+        }
+        .admin-sidebar[data-collapsible]:not([data-open]) .admin-menu {
+            display: none;
+        }
+    }
+    @media (min-width: 820px) {
+        .admin-menu-toggle {
+            display: none;
         }
     }
     .admin-main {

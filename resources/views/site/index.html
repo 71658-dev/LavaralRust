@@ -61,6 +61,18 @@
     </section>
 </div>
 {% else %}
-    <p class="text-muted">{{ __("Nothing has been published yet.") }}</p>
+    <section class="flex flex-col items-start gap-4 py-16">
+        <h1 class="font-display text-[32px] leading-tight font-bold tracking-[-0.02em]">{{ __("Nothing has been published in this language yet.") }}</h1>
+        <p class="text-[17px] text-ink-2">{{ __("New articles will appear here once they're published.") }}</p>
+        {% for language in elsewhere %}
+            <form method="POST" action="/locale">
+                {{ csrf_field() }}
+                <input type="hidden" name="_method" value="PUT">
+                <input type="hidden" name="locale" value="{{ language.code }}">
+                <input type="hidden" name="to" value="{{ language.url }}">
+                <button type="submit" class="btn">{{ __("Switch to :language", language=language.label) }}</button>
+            </form>
+        {% endfor %}
+    </section>
 {% endif %}
 {% endblock %}
