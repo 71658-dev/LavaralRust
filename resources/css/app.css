@@ -201,28 +201,312 @@
         @apply flex size-11 shrink-0 items-center justify-center overflow-hidden rounded-md bg-chip;
     }
 
-    /* Media library: a grid of cards, or rows of a list */
-    .media-grid {
-        @apply grid grid-cols-[repeat(auto-fill,minmax(200px,1fr))] gap-4;
+    .btn-sm {
+        @apply min-h-10 px-3 text-[13px];
     }
-    .media-item {
-        @apply relative flex flex-col gap-3 rounded-lg border border-border bg-surface p-3 text-sm;
+    .segmented-icons button {
+        @apply flex size-[34px] min-h-0 items-center justify-center px-0;
     }
-    .media-thumb {
-        @apply flex aspect-[4/3] w-full items-center justify-center overflow-hidden rounded-md bg-chip;
+
+    /* Media browser: places on the left, files in one of four views, and the selected file's info */
+    .browser {
+        @apply flex flex-col overflow-hidden rounded-lg border border-border bg-surface;
     }
-    .media-thumb {
-        @apply relative;
+    .browser-toolbar {
+        @apply flex flex-wrap items-center gap-2.5 border-b border-border bg-surface-sunken px-3 py-2.5;
     }
-    [data-lightbox-open] {
-        @apply cursor-zoom-in;
+    .browser-title {
+        @apply m-0 mr-auto min-w-[120px] font-display text-[17px] font-semibold;
     }
-    .play-badge {
-        @apply absolute flex size-11 items-center justify-center rounded-full bg-ink/80 pl-0.5 text-white;
+    .browser-filters {
+        @apply flex flex-wrap items-center gap-2.5;
     }
-    [data-media-layout='list'] .play-badge {
-        @apply size-7 [&_svg]:size-3.5;
+    .browser-select {
+        @apply flex h-9 items-center gap-1.5 rounded-lg border border-border-strong bg-surface px-2.5 text-sm;
     }
+    .browser-select span {
+        @apply text-muted;
+    }
+    .browser-select select {
+        @apply border-0 bg-transparent font-medium text-ink;
+    }
+    .browser-search {
+        @apply h-9 w-[240px] max-w-full rounded-lg border border-border-strong bg-surface pr-3 pl-8 text-sm placeholder:text-muted focus:border-accent;
+    }
+    .browser-info-toggle {
+        @apply flex size-9 items-center justify-center rounded-lg border border-border-strong bg-surface text-ink;
+    }
+    .browser-info-toggle[aria-pressed='true'] {
+        @apply border-accent bg-accent-soft text-accent-on-soft;
+    }
+    .browser-searchbar {
+        @apply m-0 flex flex-wrap items-center gap-3 border-b border-border px-3 py-2 text-[13px] text-muted;
+    }
+    .browser-body {
+        @apply flex min-h-[600px] flex-col;
+    }
+    .browser-nav {
+        @apply flex gap-1 overflow-x-auto border-b border-border bg-surface-sunken p-2;
+    }
+    .browser-nav-group {
+        @apply flex gap-1;
+    }
+    .browser-nav-group h3 {
+        @apply sr-only;
+    }
+    .browser-nav a {
+        @apply flex min-h-[34px] shrink-0 items-center gap-2 rounded-[7px] px-2.5 text-[13px] font-medium whitespace-nowrap text-ink hover:bg-chip;
+    }
+    .browser-nav a svg {
+        @apply shrink-0 text-muted;
+    }
+    .browser-nav a[aria-current='page'] {
+        @apply bg-accent-soft text-accent-on-soft;
+    }
+    .browser-nav a[aria-current='page'] svg {
+        @apply text-accent;
+    }
+    .browser-count {
+        @apply text-xs text-muted;
+    }
+    .browser-main {
+        @apply flex min-w-0 flex-1 flex-col;
+    }
+    .browser-pane {
+        @apply flex min-h-0 flex-1;
+    }
+    .browser-main > nav {
+        @apply mt-0 px-4 pb-3;
+    }
+    .browser-status {
+        @apply flex flex-wrap items-center justify-between gap-2 border-t border-border bg-surface-sunken px-3.5 py-2 text-xs text-muted;
+    }
+    .browser-stage {
+        @apply hidden;
+    }
+
+    @media (min-width: 1100px) {
+        .browser-body {
+            @apply h-[min(78vh,880px)] flex-row;
+        }
+        .browser-nav {
+            @apply w-[200px] shrink-0 flex-col gap-3.5 overflow-y-auto border-r border-b-0 px-2 py-3;
+        }
+        .browser-nav-group {
+            @apply flex-col gap-px;
+        }
+        .browser-nav-group h3 {
+            @apply not-sr-only m-0 px-2.5 pb-1 text-[11px] font-semibold tracking-[0.06em] text-muted uppercase;
+        }
+        .browser-pane {
+            @apply overflow-auto;
+        }
+    }
+
+    /* One file: a thumbnail and the facts each view chooses to show */
+    .file-list {
+        @apply m-0 list-none p-0;
+    }
+    .file {
+        @apply w-full min-w-0 cursor-pointer rounded-[10px] text-left text-ink;
+    }
+    .file-thumb {
+        @apply relative flex shrink-0 items-center justify-center overflow-hidden bg-chip;
+    }
+    .file-thumb img,
+    .file-thumb video {
+        @apply size-full object-cover;
+    }
+    .file-thumb .media-kind-icon {
+        @apply bg-transparent;
+    }
+    .file-wave {
+        @apply flex size-full items-center justify-center bg-ink text-accent-on-dark;
+    }
+    .file-badge {
+        @apply absolute right-1.5 bottom-1.5 flex size-5 items-center justify-center rounded-full bg-ink/80 pl-px text-white;
+    }
+    .file-name {
+        @apply min-w-0 truncate text-[13px] font-medium;
+    }
+    .file-kind,
+    .file-size,
+    .file-added,
+    .file-uploader {
+        @apply truncate text-[13px] text-ink-2;
+    }
+    .file-size,
+    .file-added {
+        @apply font-mono text-xs;
+    }
+    .file-head {
+        @apply hidden;
+    }
+
+    /* Icons: a grid of thumbnails with the name under each */
+    [data-view='icons'] .file-list {
+        @apply grid flex-1 grid-cols-[repeat(auto-fill,minmax(150px,1fr))] content-start gap-2 p-4;
+    }
+    [data-view='icons'] .file {
+        @apply flex flex-col items-center gap-2 p-2;
+    }
+    [data-view='icons'] .file-thumb {
+        @apply aspect-[4/3] w-full rounded-lg shadow-[0_0_0_1px_var(--color-border)];
+    }
+    [data-view='icons'] .file[aria-pressed='true'] .file-thumb {
+        @apply shadow-[0_0_0_3px_var(--color-accent)];
+    }
+    [data-view='icons'] .file-name {
+        @apply max-w-full rounded-md px-2 py-0.5;
+    }
+    [data-view='icons'] .file[aria-pressed='true'] .file-name {
+        @apply bg-accent text-white;
+    }
+    [data-view='icons'] .file-size {
+        @apply -mt-1.5 text-muted;
+    }
+    [data-view='icons'] :is(.file-kind, .file-added, .file-uploader) {
+        @apply hidden;
+    }
+
+    /* List: one row per file, with a column for each fact */
+    [data-view='list'] .browser-pane {
+        @apply flex-col overflow-x-auto;
+    }
+    [data-view='list'] :is(.file-head, .file) {
+        @apply grid min-w-[720px] items-center gap-2 px-4;
+    }
+    [data-view='list'] .file-head {
+        @apply sticky top-0 z-10 border-b border-border bg-surface py-2.5 text-xs font-semibold text-muted;
+    }
+    [data-view='list'] .file-list li {
+        @apply border-b border-divider-soft;
+    }
+    [data-view='list'] .file {
+        @apply min-h-11 grid-cols-[40px_minmax(0,1fr)_120px_90px_110px_130px] rounded-none py-1.5;
+    }
+    [data-view='list'] .file-head {
+        @apply grid-cols-[40px_minmax(0,1fr)_120px_90px_110px_130px];
+    }
+    [data-view='list'] .file-head span:first-child {
+        @apply col-span-2;
+    }
+    [data-view='list'] .file[aria-pressed='true'] {
+        @apply bg-accent-soft;
+    }
+    [data-view='list'] .file-thumb {
+        @apply h-7 w-10 rounded-[4px];
+    }
+
+    /* Columns: names in a narrow column beside a preview of the selected file */
+    [data-view='columns'] .file-list {
+        @apply flex w-[260px] shrink-0 flex-col gap-px overflow-y-auto border-r border-border p-2;
+    }
+    [data-view='columns'] .file {
+        @apply flex min-h-[34px] items-center gap-2 rounded-md px-2;
+    }
+    [data-view='columns'] .file[aria-pressed='true'] {
+        @apply bg-accent text-white;
+    }
+    [data-view='columns'] .file-thumb {
+        @apply h-[18px] w-6 rounded-[3px];
+    }
+    [data-view='columns'] :is(.file-kind, .file-size, .file-added, .file-uploader, .file-badge) {
+        @apply hidden;
+    }
+    [data-view='columns'] .file-thumb .media-kind-icon svg,
+    [data-view='list'] .file-thumb .media-kind-icon svg {
+        @apply size-4;
+    }
+    [data-view='columns'] .file-wave svg,
+    [data-view='list'] .file-wave svg {
+        @apply size-4;
+    }
+    [data-view='columns'] .browser-stage {
+        @apply flex min-w-[220px] flex-1 items-center justify-center p-5;
+    }
+
+    /* Gallery: a large preview above a strip of thumbnails */
+    [data-view='gallery'] .browser-pane {
+        @apply flex-col gap-3.5 p-4;
+    }
+    [data-view='gallery'] .browser-stage {
+        @apply order-first flex min-h-[380px] flex-1 items-center justify-center rounded-xl;
+    }
+    [data-view='gallery'] .file-list {
+        @apply flex shrink-0 gap-2 overflow-x-auto p-1;
+    }
+    [data-view='gallery'] .file {
+        @apply block h-16 w-24 overflow-hidden rounded-md p-0 shadow-[0_0_0_1px_var(--color-border)];
+    }
+    [data-view='gallery'] .file[aria-pressed='true'] {
+        @apply shadow-[0_0_0_3px_var(--color-accent)];
+    }
+    [data-view='gallery'] .file-thumb {
+        @apply size-full;
+    }
+    [data-view='gallery'] :is(.file-name, .file-kind, .file-size, .file-added, .file-uploader) {
+        @apply sr-only;
+    }
+    .browser-stage {
+        @apply overflow-hidden bg-ink text-accent-on-dark;
+    }
+    .browser-stage > img,
+    .browser-stage > video {
+        @apply max-h-full max-w-full rounded-md object-contain;
+    }
+    [data-view='columns'] .browser-stage {
+        @apply m-4 rounded-xl;
+    }
+    .stage-audio {
+        @apply flex w-full max-w-[420px] flex-col items-center gap-4;
+    }
+    .stage-audio svg {
+        @apply size-32;
+    }
+    .stage-audio audio {
+        @apply w-full;
+    }
+    .browser-stage .media-kind-icon {
+        @apply size-24 bg-transparent text-accent-on-dark [&_svg]:size-14;
+    }
+
+    /* The selected file's info */
+    .browser-info {
+        @apply flex flex-col gap-4 border-t border-border p-4;
+    }
+    .info-preview {
+        @apply flex aspect-[16/10] w-full items-center justify-center overflow-hidden rounded-[10px] bg-ink text-accent-on-dark;
+    }
+    .info-preview > img,
+    .info-preview > video {
+        @apply size-full object-cover;
+    }
+    .info-preview .media-kind-icon {
+        @apply bg-transparent text-accent-on-dark [&_svg]:size-10;
+    }
+    .info-facts {
+        @apply m-0 grid grid-cols-[92px_1fr] gap-x-2.5 gap-y-2 text-[13px];
+    }
+    .info-facts dt {
+        @apply text-muted;
+    }
+    .info-facts dd {
+        @apply m-0 min-w-0 break-all;
+    }
+    .info-actions {
+        @apply mt-auto grid grid-cols-2 gap-2;
+    }
+    .info-actions > :first-child:has(+ [hidden]) {
+        @apply col-span-2;
+    }
+
+    @media (min-width: 1100px) {
+        .browser-info {
+            @apply w-[290px] shrink-0 overflow-y-auto border-t-0 border-l;
+        }
+    }
+
     .player-dialog {
         --modal-backdrop: rgb(27 25 21 / 0.7);
         @apply m-auto w-[min(860px,calc(100vw-2rem))] rounded-xl bg-transparent p-0 text-ink;
@@ -251,35 +535,66 @@
     .media-kind-icon {
         @apply flex size-16 items-center justify-center rounded-xl bg-surface text-ink-2;
     }
-    [data-kind='pdf'] {
+    :is(.media-kind-icon, .preview)[data-kind='pdf'] {
         @apply text-accent;
     }
-    [data-kind='spreadsheet'] {
+    :is(.media-kind-icon, .preview)[data-kind='spreadsheet'] {
         @apply text-success-fg;
     }
-    .media-item form {
-        @apply absolute top-4 right-4 rounded-[9px] bg-surface/90;
+
+    /* Markdown editor: a toolbar over the text, with a Preview that renders it as the site will */
+    .md-frame {
+        @apply overflow-hidden rounded-md border border-border-strong bg-surface focus-within:border-accent;
     }
-    .media-url {
-        @apply hidden;
+    [data-dragging] > .md-frame {
+        @apply border-accent bg-accent-soft;
     }
-    .media-grid[data-media-layout='list'] {
-        @apply flex flex-col gap-0 overflow-hidden rounded-lg border border-border bg-surface;
+    .md-toolbar {
+        @apply flex flex-wrap items-center gap-0.5 border-b border-border bg-surface-sunken px-2 py-1.5;
     }
-    [data-media-layout='list'] .media-item {
-        @apply flex-row items-center rounded-none border-0 border-t border-divider-soft px-4 py-2.5 first:border-t-0;
+    .md-toolbar button {
+        @apply flex h-9 min-w-9 items-center justify-center gap-1.5 rounded-[7px] px-2 text-ink hover:bg-chip;
     }
-    [data-media-layout='list'] .media-thumb {
-        @apply aspect-square size-14 shrink-0;
+    .md-toolbar-divider {
+        @apply mx-1 h-5 w-px bg-border-strong;
     }
-    [data-media-layout='list'] .media-kind-icon {
-        @apply size-10 rounded-lg bg-transparent;
+    .md-toolbar .md-insert {
+        @apply text-[13px] font-semibold text-accent-on-soft hover:bg-accent-soft;
     }
-    [data-media-layout='list'] .media-item form {
-        @apply static bg-transparent;
+    .md-input {
+        @apply block min-h-[320px] w-full resize-y border-0 bg-transparent px-[18px] py-4 font-mono text-[15px] leading-[1.75] text-ink outline-none placeholder:text-muted;
     }
-    [data-media-layout='list'] .media-url {
-        @apply block;
+    .md-input[aria-busy='true'] {
+        @apply opacity-60;
+    }
+    .md-preview {
+        @apply max-w-none px-[22px] py-[18px] outline-none;
+    }
+    .md-frame.input-error {
+        @apply border-accent;
+    }
+
+    /* File picker for the editor: the library as a grid, with search, kinds and upload */
+    .file-picker {
+        @apply m-auto w-[min(820px,calc(100vw-2rem))] rounded-xl bg-transparent p-0 text-ink;
+    }
+    .picker-grid {
+        @apply m-0 grid min-h-[200px] list-none grid-cols-[repeat(auto-fill,minmax(130px,1fr))] content-start gap-2 overflow-y-auto p-0.5;
+    }
+    .picker-item {
+        @apply flex w-full flex-col items-center gap-1.5 rounded-[10px] p-1.5 text-left hover:bg-chip focus-visible:bg-chip;
+    }
+    .picker-thumb {
+        @apply flex aspect-[4/3] w-full items-center justify-center overflow-hidden rounded-lg bg-chip shadow-[0_0_0_1px_var(--color-border)];
+    }
+    .picker-thumb img {
+        @apply size-full object-cover;
+    }
+    .picker-thumb .media-kind-icon {
+        @apply bg-transparent;
+    }
+    .picker-name {
+        @apply max-w-full truncate px-1 text-[13px] font-medium;
     }
 
     /* Page header */

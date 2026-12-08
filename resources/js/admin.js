@@ -119,7 +119,7 @@ if (uploader) {
             box.append(image);
         } else {
             box.dataset.kind = kind;
-            box.append(uploader.querySelector(`[data-kind-icon="${kind}"]`).content.cloneNode(true));
+            box.append(document.querySelector(`[data-kind-icon="${kind}"]`).content.cloneNode(true));
         }
         return box;
     };
@@ -234,70 +234,519 @@ if (uploader) {
     if (dialog.hasAttribute('data-open-on-load')) open();
 }
 
-const viewToggle = document.querySelector('[data-media-views]');
-const mediaLayout = document.querySelector('[data-media-layout]');
-
-if (viewToggle && mediaLayout) {
-    const buttons = viewToggle.querySelectorAll('[data-media-view]');
-    const show = (view) => {
-        mediaLayout.dataset.mediaLayout = view;
-        buttons.forEach((button) => button.setAttribute('aria-pressed', String(button.dataset.mediaView === view)));
-        localStorage.setItem('media-view', view);
-    };
-
-    viewToggle.hidden = false;
-    buttons.forEach((button) => button.addEventListener('click', () => show(button.dataset.mediaView)));
-    show(localStorage.getItem('media-view') === 'list' ? 'list' : 'grid');
-}
+document
+    .querySelectorAll('[data-submit-on-change]')
+    .forEach((control) => control.addEventListener('change', () => control.form.requestSubmit()));
 
 const player = document.querySelector('[data-player]');
+const lightbox = document.querySelector('[data-lightbox]');
+
+const playFile = (file) => {
+    const stage = player.querySelector('[data-player-stage]');
+    const media = document.createElement(file.kind);
+    media.src = file.url;
+    media.controls = true;
+    media.autoplay = true;
+    media.setAttribute('playsinline', '');
+
+    stage.replaceChildren(media);
+    player.querySelector('[data-player-title]').textContent = file.name;
+    player.querySelector('[data-player-open]').href = file.url;
+    player.showModal();
+};
+
+const viewImage = (file) => {
+    const image = lightbox.querySelector('[data-lightbox-image]');
+    image.src = file.url;
+    image.alt = file.name;
+    lightbox.querySelector('[data-lightbox-caption]').textContent = file.name;
+    lightbox.showModal();
+};
 
 if (player) {
-    const stage = player.querySelector('[data-player-stage]');
-    const title = player.querySelector('[data-player-title]');
-    const fallback = player.querySelector('[data-player-open]');
-
-    const play = (link) => {
-        const media = document.createElement(link.dataset.play);
-        media.src = link.href;
-        media.controls = true;
-        media.autoplay = true;
-        media.setAttribute('playsinline', '');
-
-        stage.replaceChildren(media);
-        title.textContent = link.dataset.name;
-        fallback.href = link.href;
-        player.showModal();
-    };
-
-    document.querySelectorAll('[data-play]').forEach((link) =>
-        link.addEventListener('click', (event) => {
-            event.preventDefault();
-            play(link);
-        }),
-    );
     player.querySelector('[data-player-close]').addEventListener('click', () => player.close());
     player.addEventListener('click', (event) => event.target === player && player.close());
     // Closing (also with Escape) stops playback and lets the browser drop the stream...
-    player.addEventListener('close', () => stage.replaceChildren());
+    player.addEventListener('close', () => player.querySelector('[data-player-stage]').replaceChildren());
 }
-
-const lightbox = document.querySelector('[data-lightbox]');
 
 if (lightbox) {
-    const image = lightbox.querySelector('[data-lightbox-image]');
-    const caption = lightbox.querySelector('[data-lightbox-caption]');
+    // Anything but the image itself closes the view: the backdrop, the space around it, or the button...
+    lightbox.addEventListener('click', (event) => {
+        if (!event.target.matches('[data-lightbox-image]')) lightbox.close();
+    });
+}
 
-    document.querySelectorAll('[data-lightbox-open]').forEach((link) =>
-        link.addEventListener('click', (event) => {
+const browser = document.querySelector('[data-browser]');
+const fileList = browser?.querySelector('[data-file-list]');
+
+if (browser && fileList) {
+    const files = [...fileList.querySelectorAll('[data-file]')];
+    const info = browser.querySelector('[data-info]');
+    const stage = browser.querySelector('[data-stage]');
+    const views = browser.querySelector('[data-media-views]');
+    const infoToggle = browser.querySelector('[data-info-toggle]');
+    const field = (name) => info.querySelector(`[data-info-${name}]`);
+    const openButton = field('open');
+    const copyButton = info.querySelector('[data-copy-url]');
+    const deleteForm = field('delete');
+    let current = files[0];
+
+    const preview = (file, poster) => {
+        const { kind, url, name } = file.dataset;
+
+        if (kind === 'image') {
+            const image = document.createElement('img');
+            image.src = url;
+            image.alt = name;
+            return image;
+        }
+        if (kind === 'video') {
+            const video = document.createElement('video');
+            video.src = poster ? `${url}#t=0.1` : url;
+            video.preload = 'metadata';
+            video.controls = !poster;
+            video.muted = poster;
+            video.setAttribute('playsinline', '');
+            return video;
+        }
+        if (kind === 'audio' && !poster) {
+            const box = document.createElement('div');
+            box.className = 'stage-audio';
+            box.append(file.querySelector('.file-wave svg').cloneNode(true));
+            const audio = document.createElement('audio');
+            audio.src = url;
+            audio.controls = true;
+            audio.preload = 'none';
+            box.append(audio);
+            return box;
+        }
+        return file.querySelector('.file-thumb > span:not(.file-badge)').cloneNode(true);
+    };
+
+    const select = (file, { focus = false } = {}) => {
+        current = file;
+        files.forEach((item) => item.setAttribute('aria-pressed', String(item === file)));
+        if (focus) {
+            file.focus();
+            file.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+        }
+
+        const data = file.dataset;
+        field('preview').replaceChildren(preview(file, true));
+        field('name').textContent = data.name;
+        field('kind').textContent = data.kindLabel;
+        field('size').textContent = data.size;
+        field('mime').textContent = data.mime;
+        field('added').textContent = data.added;
+        field('uploader').textContent = data.uploader;
+        field('url').value = data.url;
+        openButton.href = data.url;
+        openButton.textContent =
+            data.kind === 'image'
+                ? info.dataset.labelView
+                : ['audio', 'video'].includes(data.kind)
+                  ? info.dataset.labelPlay
+                  : info.dataset.labelOpen;
+        deleteForm.hidden = !data.delete;
+        if (data.delete) deleteForm.action = data.delete;
+        browser.querySelector('[data-selected-name]').textContent = data.name;
+
+        if (['columns', 'gallery'].includes(browser.dataset.view)) {
+            stage.replaceChildren(preview(file, false));
+        }
+    };
+
+    const open = (file) => {
+        const { kind, url, name } = file.dataset;
+        if (kind === 'image' && lightbox) viewImage({ url, name });
+        else if (['audio', 'video'].includes(kind) && player) playFile({ kind, url, name });
+        else window.open(url, '_blank', 'noopener');
+    };
+
+    const show = (view) => {
+        browser.dataset.view = view;
+        views
+            .querySelectorAll('[data-media-view]')
+            .forEach((button) => button.setAttribute('aria-pressed', String(button.dataset.mediaView === view)));
+        localStorage.setItem('media-view', view);
+        stage.replaceChildren(['columns', 'gallery'].includes(view) ? preview(current, false) : '');
+    };
+
+    const showInfo = (visible) => {
+        info.hidden = !visible;
+        infoToggle.setAttribute('aria-pressed', String(visible));
+        localStorage.setItem('media-info', visible ? 'shown' : 'hidden');
+    };
+
+    fileList.addEventListener('click', (event) => {
+        const file = event.target.closest('[data-file]');
+        if (file) select(file);
+    });
+    fileList.addEventListener('dblclick', (event) => {
+        const file = event.target.closest('[data-file]');
+        if (file) open(file);
+    });
+    // Arrow keys walk the files in order; a grid's Up and Down jump a whole row...
+    fileList.addEventListener('keydown', (event) => {
+        const index = files.indexOf(event.target.closest('[data-file]'));
+        if (index < 0) return;
+
+        const columns =
+            browser.dataset.view === 'icons' ? getComputedStyle(fileList).gridTemplateColumns.split(' ').length : 1;
+        const steps = {
+            ArrowRight: 1,
+            ArrowLeft: -1,
+            ArrowDown: browser.dataset.view === 'gallery' ? 1 : columns,
+            ArrowUp: browser.dataset.view === 'gallery' ? -1 : -columns,
+        };
+        if (event.key === ' ' || (event.key === 'Enter' && event.target === current)) {
+            if (event.key === 'Enter') {
+                event.preventDefault();
+                open(current);
+            }
+            return;
+        }
+        if (!(event.key in steps)) return;
+
+        event.preventDefault();
+        const next = files[Math.min(files.length - 1, Math.max(0, index + steps[event.key]))];
+        select(next, { focus: true });
+    });
+
+    openButton.addEventListener('click', (event) => {
+        if (current.dataset.kind === 'image' || ['audio', 'video'].includes(current.dataset.kind)) {
             event.preventDefault();
-            image.src = link.href;
-            image.alt = link.dataset.name;
-            caption.textContent = link.dataset.name;
-            lightbox.showModal();
+            open(current);
+        }
+    });
+
+    if (navigator.clipboard) {
+        copyButton.hidden = false;
+        copyButton.addEventListener('click', async () => {
+            await navigator.clipboard.writeText(new URL(current.dataset.url, location.href).href);
+            const label = copyButton.querySelector('span');
+            const original = label.textContent;
+            label.textContent = info.dataset.labelCopied;
+            setTimeout(() => (label.textContent = original), 1500);
+        });
+    }
+
+    views.hidden = false;
+    infoToggle.hidden = false;
+    views
+        .querySelectorAll('[data-media-view]')
+        .forEach((button) => button.addEventListener('click', () => show(button.dataset.mediaView)));
+    infoToggle.addEventListener('click', () => showInfo(info.hidden));
+
+    const saved = localStorage.getItem('media-view');
+    show(['icons', 'list', 'columns', 'gallery'].includes(saved) ? saved : 'icons');
+    showInfo(localStorage.getItem('media-info') !== 'hidden');
+    select(current);
+}
+
+const csrfToken = () => document.querySelector('input[name="_token"]')?.value ?? '';
+
+const uploadFiles = async (files) => {
+    const body = new FormData();
+    [...files].forEach((file) => body.append('files[]', file));
+    const response = await fetch('/admin/media', {
+        method: 'POST',
+        body,
+        headers: { Accept: 'application/json', 'X-CSRF-TOKEN': csrfToken() },
+    });
+    const payload = await response.json().catch(() => ({}));
+
+    if (!response.ok) {
+        const errors = Object.values(payload.errors ?? {}).flat();
+        throw new Error(errors[0] ?? payload.message ?? '');
+    }
+    return payload.data;
+};
+
+// Images show in the text; anything else becomes a link to the file...
+const markdownFor = (file) => {
+    const name = file.original_name.replace(/[[\]]/g, '');
+    const url = file.url.replace(/[ ()]/g, encodeURIComponent);
+    return file.kind === 'image' ? `![${name.replace(/\.[^.]+$/, '')}](${url})` : `[${name}](${url})`;
+};
+
+const picker = document.querySelector('[data-file-picker]');
+const editors = document.querySelectorAll('[data-md-editor]');
+
+// One picker serves every editor on the page; it inserts into the editor that opened it...
+const openPicker = (() => {
+    if (!picker) return () => {};
+
+    const list = picker.querySelector('[data-picker-list]');
+    const status = picker.querySelector('[data-picker-status]');
+    const search = picker.querySelector('[data-picker-search]');
+    const more = picker.querySelector('[data-picker-more]');
+    const upload = picker.querySelector('[data-picker-upload]');
+    const text = picker.dataset;
+    let onPick = () => {};
+    let page = 1;
+    let show = 'all';
+    let request = 0;
+    let timer;
+
+    const item = (file) => {
+        const li = document.createElement('li');
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'picker-item';
+        const thumb = document.createElement('span');
+        thumb.className = 'picker-thumb';
+
+        if (file.kind === 'image') {
+            const image = document.createElement('img');
+            image.src = file.url;
+            image.alt = '';
+            image.loading = 'lazy';
+            thumb.append(image);
+        } else {
+            const icon = document.createElement('span');
+            icon.className = 'media-kind-icon';
+            icon.dataset.kind = file.kind;
+            icon.append(document.querySelector(`[data-kind-icon="${file.kind}"]`).content.cloneNode(true));
+            thumb.append(icon);
+        }
+
+        const name = document.createElement('span');
+        name.className = 'picker-name';
+        name.textContent = file.original_name;
+        name.title = file.original_name;
+        button.append(thumb, name);
+        button.addEventListener('click', () => pick([file]));
+        li.append(button);
+        return li;
+    };
+
+    const load = async ({ append = false } = {}) => {
+        const id = ++request;
+        page = append ? page + 1 : 1;
+        if (!append) {
+            list.replaceChildren();
+            status.textContent = text.messageLoading;
+        }
+
+        const query = new URLSearchParams({ show, page: String(page) });
+        if (search.value.trim()) query.set('search', search.value.trim());
+        const response = await fetch(`/admin/media?${query}`, { headers: { Accept: 'application/json' } });
+        if (id !== request) return;
+
+        const { data, has_more } = await response.json();
+        list.append(...data.map(item));
+        status.textContent = list.children.length ? '' : text.messageEmpty;
+        more.hidden = !has_more;
+    };
+
+    const pick = (files) => {
+        picker.close();
+        onPick(files);
+    };
+
+    search.addEventListener('input', () => {
+        clearTimeout(timer);
+        timer = setTimeout(load, 250);
+    });
+    search.addEventListener('keydown', (event) => event.key === 'Enter' && event.preventDefault());
+    picker.querySelectorAll('[data-picker-show]').forEach((button) =>
+        button.addEventListener('click', () => {
+            show = button.dataset.pickerShow;
+            picker
+                .querySelectorAll('[data-picker-show]')
+                .forEach((other) => other.setAttribute('aria-pressed', String(other === button)));
+            load();
         }),
     );
+    more.addEventListener('click', () => load({ append: true }));
+    upload.addEventListener('change', async () => {
+        if (!upload.files.length) return;
+        status.textContent = text.messageUploading.replace(':count', String(upload.files.length));
+        try {
+            pick(await uploadFiles(upload.files));
+        } catch (error) {
+            status.textContent = error.message || text.messageFailed;
+        } finally {
+            upload.value = '';
+        }
+    });
+    picker.querySelector('[data-picker-close]').addEventListener('click', () => picker.close());
+    picker.addEventListener('click', (event) => event.target === picker && picker.close());
 
-    // Anything but the image itself closes the view: the backdrop, the space around it, or the button...
-    lightbox.addEventListener('click', (event) => event.target !== image && lightbox.close());
-}
+    return (callback) => {
+        onPick = callback;
+        picker.showModal();
+        search.focus();
+        load();
+    };
+})();
+
+editors.forEach((editor) => {
+    const input = editor.querySelector('[data-md-input]');
+    const preview = editor.querySelector('[data-md-preview]');
+    const toolbar = editor.querySelector('[data-md-toolbar]');
+    const modes = editor.querySelector('[data-md-modes]');
+    const status = editor.querySelector('[data-md-status]');
+    const text = picker?.dataset ?? {};
+    const words = editor.dataset;
+    const helpText = editor.querySelector('[data-md-help]').textContent;
+
+    // insertText keeps the browser's undo history; setRangeText is the fallback where it isn't supported...
+    const replace = (start, end, value, select = [start + value.length, start + value.length]) => {
+        input.focus();
+        input.setSelectionRange(start, end);
+        if (!document.execCommand('insertText', false, value)) {
+            input.setRangeText(value, start, end, 'end');
+            input.dispatchEvent(new Event('input', { bubbles: true }));
+        }
+        input.setSelectionRange(...select);
+    };
+
+    const wrap = (before, after, placeholder) => {
+        const { selectionStart: start, selectionEnd: end, value } = input;
+        const selected = value.slice(start, end) || placeholder;
+        replace(start, end, before + selected + after, [
+            start + before.length,
+            start + before.length + selected.length,
+        ]);
+    };
+
+    // Applies a prefix to every line the selection touches, or takes it away when all of them have it...
+    const prefixLines = (prefix) => {
+        const { value } = input;
+        const start = value.lastIndexOf('\n', input.selectionStart - 1) + 1;
+        let end = value.indexOf('\n', input.selectionEnd);
+        if (end < 0) end = value.length;
+
+        const lines = value.slice(start, end).split('\n');
+        const strip = lines.every((line) => line.startsWith(prefix));
+        const block = lines
+            .map((line) => (strip ? line.slice(prefix.length) : prefix + line.replace(/^#+\s|^[-*]\s/, '')))
+            .join('\n');
+        replace(start, end, block, [start, start + block.length]);
+    };
+
+    const insertBlock = (markdown) => {
+        const { selectionStart: start, selectionEnd: end, value } = input;
+        const before = start > 0 && value[start - 1] !== '\n' ? '\n\n' : '';
+        const after = value[end] && value[end] !== '\n' ? '\n\n' : '';
+        replace(start, end, before + markdown + after);
+    };
+
+    const actions = {
+        bold: () => wrap('**', '**', words.placeholderBold),
+        italic: () => wrap('_', '_', words.placeholderItalic),
+        heading: () => prefixLines('## '),
+        list: () => prefixLines('- '),
+        code: () => {
+            const selected = input.value.slice(input.selectionStart, input.selectionEnd);
+            if (selected.includes('\n')) wrap('```\n', '\n```', '');
+            else wrap('`', '`', words.placeholderCode);
+        },
+        link: () => {
+            const { selectionStart: start, selectionEnd: end, value } = input;
+            const label = value.slice(start, end) || words.placeholderLink;
+            const markdown = `[${label}](https://)`;
+            replace(start, end, markdown, [start + label.length + 3, start + markdown.length - 1]);
+        },
+        file: () => {
+            const range = [input.selectionStart, input.selectionEnd];
+            openPicker((files) => {
+                input.setSelectionRange(...range);
+                insertBlock(files.map(markdownFor).join('\n\n'));
+            });
+        },
+    };
+
+    const uploadInto = async (files) => {
+        if (!files.length) return;
+        status.textContent = '';
+        const range = [input.selectionStart, input.selectionEnd];
+        input.setAttribute('aria-busy', 'true');
+        editor.querySelector('[data-md-help]').textContent = (text.messageUploading ?? '').replace(
+            ':count',
+            String(files.length),
+        );
+        try {
+            const uploaded = await uploadFiles(files);
+            input.setSelectionRange(...range);
+            insertBlock(uploaded.map(markdownFor).join('\n\n'));
+        } catch (error) {
+            status.textContent = error.message || text.messageFailed;
+        } finally {
+            input.removeAttribute('aria-busy');
+            editor.querySelector('[data-md-help]').textContent = helpText;
+        }
+    };
+    const setMode = async (mode) => {
+        modes
+            .querySelectorAll('[data-md-mode]')
+            .forEach((button) => button.setAttribute('aria-pressed', String(button.dataset.mdMode === mode)));
+        const previewing = mode === 'preview';
+        toolbar.toggleAttribute('inert', previewing);
+        toolbar.classList.toggle('opacity-50', previewing);
+        input.hidden = previewing;
+        preview.hidden = !previewing;
+        if (!previewing) return input.focus();
+
+        preview.style.minHeight = `${input.offsetHeight || 320}px`;
+        preview.textContent = text.messageLoading ?? '';
+        const body = new FormData();
+        body.append('markdown', input.value);
+        const response = await fetch('/admin/markdown-previews', {
+            method: 'POST',
+            body,
+            headers: { Accept: 'text/html', 'X-CSRF-TOKEN': csrfToken() },
+        }).catch(() => null);
+        // The server sanitizes the HTML exactly as the public page does...
+        if (response?.ok) preview.innerHTML = await response.text();
+        else preview.textContent = text.messagePreviewFailed ?? '';
+    };
+
+    toolbar.addEventListener('click', (event) => {
+        const button = event.target.closest('[data-md-action]');
+        if (button) actions[button.dataset.mdAction]();
+    });
+    // Arrow keys move between toolbar buttons, as in any toolbar...
+    toolbar.addEventListener('keydown', (event) => {
+        const buttons = [...toolbar.querySelectorAll('button')];
+        const index = buttons.indexOf(document.activeElement);
+        const step = { ArrowRight: 1, ArrowLeft: -1 }[event.key];
+        if (index < 0 || !step) return;
+        event.preventDefault();
+        buttons[(index + step + buttons.length) % buttons.length].focus();
+    });
+    input.addEventListener('keydown', (event) => {
+        if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey) return;
+        const action = { b: 'bold', i: 'italic', k: 'link' }[event.key.toLowerCase()];
+        if (!action) return;
+        event.preventDefault();
+        actions[action]();
+    });
+    modes
+        .querySelectorAll('[data-md-mode]')
+        .forEach((button) => button.addEventListener('click', () => setMode(button.dataset.mdMode)));
+
+    input.addEventListener('dragover', (event) => {
+        if (!event.dataTransfer?.types.includes('Files')) return;
+        event.preventDefault();
+        editor.toggleAttribute('data-dragging', true);
+    });
+    input.addEventListener('dragleave', () => editor.toggleAttribute('data-dragging', false));
+    input.addEventListener('drop', (event) => {
+        if (!event.dataTransfer?.files.length) return;
+        event.preventDefault();
+        editor.toggleAttribute('data-dragging', false);
+        uploadInto(event.dataTransfer.files);
+    });
+    input.addEventListener('paste', (event) => {
+        if (!event.clipboardData?.files.length) return;
+        event.preventDefault();
+        uploadInto(event.clipboardData.files);
+    });
+
+    toolbar.hidden = false;
+    modes.hidden = false;
+});

@@ -17,8 +17,8 @@ Pages are rendered on the server with MiniJinja templates and styled with Tailwi
 
   Only admins and editors can publish. Deactivated accounts are signed out on their next request.
 - **Two languages:** public pages are served in English at `/` and Traditional Chinese at `/zh-TW/`. Translations of the same entry are linked to each other. Interface text is in `lang/en.json` and `lang/zh-TW.json`.
-- **Media library:** upload up to 10 files at once, at most 20 MB each. Images, documents, spreadsheets, slides, archives, audio and video are accepted. Files are checked by their contents, not their extension, and formats a browser could run on the site (HTML, SVG) are refused.
-- **Markdown:** rich text fields are written in Markdown and sanitised before they're rendered.
+- **Media library:** a file browser with Icons, List, Columns and Gallery views. A sidebar filters by Library (all, recent) or kind (images, videos, audio, other files), and the library can be searched and sorted. An info panel shows the selected file's details, with buttons to view or play it, copy its URL or delete it. Upload up to 10 files at once, at most 20 MB each. Images, documents, spreadsheets, slides, archives, audio and video are accepted. Files are checked by their contents, not their extension, and formats a browser could run on the site (HTML, SVG) are refused.
+- **Markdown editor:** rich text fields have a formatting toolbar (bold, italic, heading, link, list, code) with Ctrl/⌘+B, I and K shortcuts. A Preview tab renders the text on the server with the same sanitiser as the public page. **Insert file** picks a file from the media library or uploads a new one: images are embedded, other files become links. Files dropped or pasted into the text are uploaded and inserted too.
 - **Accounts:** sign in, password reset by email, change your password, and sign out your other devices.
 - **Security:**
   - Content Security Policy with a per-request nonce
@@ -101,12 +101,126 @@ tests/                   Feature tests
 
 The app is one Rust binary that needs PostgreSQL and somewhere to store uploaded files on disk. It can't run on static hosts such as GitHub Pages. A VPS, or a container platform with a managed PostgreSQL database and a persistent volume, works.
 
-Before going live:
-- Set `APP_ENV=production` and `APP_DEBUG=false`.
-- Set `APP_URL` to the site's public address.
-- Configure a real mailer.
-- Run `cargo run --release -- migrate`.
-- Run a queue worker (`cargo run --release -- queue:work`) alongside the server.
+### Build
+
+```bash
+npm run build                 # writes public/build/
+cargo build --release         # writes target/release/cms
+```
+
+Copy the binary to the server along with `public/`, `resources/views/`, `lang/` and `storage/`, and start it from that directory. For example, put them all in `/srv/cms`.
+
+### Configure
+
+Set these in the server's `.env` (keep it readable only by the service user):
+
+```ini
+APP_ENV=production
+APP_DEBUG=false
+APP_KEY=base64:...            # a new key: ./cms key:generate --show
+APP_URL=https://cms.example.com
+SERVER_HOST=127.0.0.1         # only nginx connects to the app
+SERVER_PORT=8000
+DATABASE_URL=postgres://...
+MAIL_MAILER=...               # a real mailer, for password resets
+```
+
+Run the migrations on every deploy, before the new version starts:
+
+```bash
+./cms migrate --force
+```
+
+### Run it with systemd
+
+`/etc/systemd/system/cms.service`:
+
+```ini
+[Unit]
+Description=Rust CMS
+After=network.target postgresql.service
+
+[Service]
+WorkingDirectory=/srv/cms
+ExecStart=/srv/cms/cms
+User=www-data
+Restart=always
+TimeoutStopSec=30
+
+[Install]
+WantedBy=multi-user.target
+```
+
+Run a queue worker the same way, with `ExecStart=/srv/cms/cms queue:work`. The `www-data` user needs write access to `storage/`.
+
+```bash
+sudo systemctl enable --now cms
+```
+
+### Put nginx in front
+
+nginx terminates HTTPS, serves the built assets and passes everything else to the app. The body size and timeouts match the app's upload limits (10 files of 20 MB, 10 minutes).
+
+```nginx
+upstream cms {
+    server 127.0.0.1:8000;
+    keepalive 32;
+}
+
+server {
+    listen 80;
+    server_name cms.example.com;
+    return 301 https://$host$request_uri;
+}
+
+server {
+    listen 443 ssl;
+    http2 on;
+    server_name cms.example.com;
+
+    ssl_certificate     /etc/letsencrypt/live/cms.example.com/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/cms.example.com/privkey.pem;
+
+    client_max_body_size 210m;
+    proxy_read_timeout 600s;
+    proxy_send_timeout 600s;
+
+    # Asset file names carry a content hash, so they can be cached for a year
+    location /build/ {
+        alias /srv/cms/public/build/;
+        expires 1y;
+        add_header Cache-Control "public, immutable";
+        access_log off;
+    }
+
+    location / {
+        proxy_pass http://cms;
+        proxy_http_version 1.1;
+        proxy_set_header Connection "";
+        proxy_set_header Host              $host;
+        proxy_set_header X-Real-IP         $remote_addr;
+        proxy_set_header X-Forwarded-For   $remote_addr;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header X-Forwarded-Host  $host;
+    }
+}
+```
+
+`X-Forwarded-For` is set to the client's address rather than appended to, so a client can't claim a different IP. Uploaded files under `/storage/` are left to the app, which sends them with its security headers.
+
+The app ignores `X-Forwarded-*` headers from proxies it doesn't trust. Trust nginx in `src/app.rs`, inside `.with_middleware(...)`, so generated URLs use `https://` and rate limits and the audit log see each client's real IP:
+
+```rust
+middleware.trust_proxies(["127.0.0.1"]);
+```
+
+Then get a certificate and check the health route:
+
+```bash
+sudo certbot --nginx -d cms.example.com
+sudo nginx -t && sudo systemctl reload nginx
+curl -I https://cms.example.com/up      # 200 once the app is running
+```
 
 ## License
 
