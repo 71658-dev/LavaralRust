@@ -1,0 +1,78 @@
+{% extends "layouts.admin" %}
+{% set nav = "site-map" %}
+{% import "components.ui" as ui %}
+{% import "components.markdown" as markdown %}
+{% block title %}{{ page.title if page else __("New page") }}{% endblock %}
+{% block content %}
+<div class="mb-6 flex flex-wrap items-center justify-between gap-4">
+    <div>
+        <nav class="breadcrumb" aria-label="{{ __('Breadcrumb') }}"><a href="/admin/menu-items">{{ __("Site map") }}</a><span aria-hidden="true">/</span><a href="/admin/pages">{{ __("Pages") }}</a></nav>
+        <h1 class="page-title">{{ page.title if page else __("New page") }}</h1>
+    </div>
+    {% if page and page.status == "published" %}<a href="{{ locale_url('/pages/' ~ page.slug, page.locale) }}" class="btn">{{ __("View on site") }}</a>{% endif %}
+</div>
+
+<form method="POST" action="{{ '/admin/pages/' ~ page.id if page else '/admin/pages' }}" class="grid gap-6 lg:grid-cols-3">
+    {{ csrf_field() }}
+    {% if page %}<input type="hidden" name="_method" value="PUT">{% endif %}
+
+    <section class="card min-w-0 space-y-5 lg:col-span-2">
+        <div>
+            <label class="label" for="title">{{ __("Title") }}</label>
+            <input class="input text-base {{ 'input-error' if error('title') }}" id="title" name="title" value="{{ old('title', page.title if page else '') }}" required maxlength="255">
+            {{ ui.field_error('title') }}
+        </div>
+        <div>
+            {{ markdown.editor("body", "body", __("Content"), old('body', page.body if page else ''), has_error=error('body')) }}
+            {{ ui.field_error('body') }}
+        </div>
+    </section>
+
+    <aside class="space-y-6">
+        <section class="card space-y-4">
+            <div>
+                <label class="label" for="locale">{{ __("Language") }}</label>
+                {% set chosen = old('locale', page_locale) %}
+                <select class="input" id="locale" name="locale">
+                    {% for option in locales %}<option value="{{ option.code }}" lang="{{ option.code }}" {% if option.code == chosen %}selected{% endif %}>{{ option.label }}</option>{% endfor %}
+                </select>
+                {{ ui.field_error('locale') }}
+            </div>
+            <div>
+                <label class="label" for="slug">{{ __("Slug") }}</label>
+                <input class="input font-mono {{ 'input-error' if error('slug') }}" id="slug" name="slug" value="{{ old('slug', page.slug if page else '') }}" required maxlength="200" pattern="[a-z0-9]+(-[a-z0-9]+)*" placeholder="about">
+                <p class="help">{{ __("The page's address is /pages/ followed by its slug. Use the same slug in each language so readers can switch between translations.") }}</p>
+                {{ ui.field_error('slug') }}
+            </div>
+            <div>
+                <label class="label" for="status">{{ __("Status") }}</label>
+                {% set status = old('status', page.status if page else 'draft') %}
+                <select class="input" id="status" name="status">
+                    <option value="draft" {% if status == "draft" %}selected{% endif %}>{{ __("Draft") }}</option>
+                    <option value="published" {% if status == "published" %}selected{% endif %}>{{ __("Published") }}</option>
+                </select>
+                <p class="help">{{ __("Drafts can't be opened on the site and stay out of the menu.") }}</p>
+                {{ ui.field_error('status') }}
+            </div>
+            <button type="submit" class="btn btn-primary w-full">{{ __("Save") }}</button>
+        </section>
+        {% if page %}
+            <section class="card space-y-3">
+                <h2 class="font-display text-lg font-semibold">{{ __("Main menu") }}</h2>
+                <p class="text-sm text-muted">{{ __("Link this page from the site's main menu.") }}</p>
+                <a href="/admin/menu-items/create?locale={{ page.locale }}&page={{ page.id }}" class="btn min-h-10 w-full text-sm">{{ __("Add to menu") }}</a>
+            </section>
+            <p class="text-xs text-muted">{{ __("Created :created · updated :updated", created=page.created_at|date("%Y-%m-%d %H:%M"), updated=page.updated_at|date("%Y-%m-%d %H:%M")) }}</p>
+        {% endif %}
+    </aside>
+</form>
+
+{% if page %}
+<form method="POST" action="/admin/pages/{{ page.id }}" class="mt-10 border-t border-border pt-6" data-confirm="{{ __('Delete this page? Menu items that link to it disappear from the menu. This cannot be undone.') }}">
+    {{ csrf_field() }}
+    <input type="hidden" name="_method" value="DELETE">
+    <button type="submit" class="btn btn-danger">{{ __("Delete page") }}</button>
+</form>
+{% endif %}
+{{ markdown.file_picker() }}
+{% endblock %}

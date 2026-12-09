@@ -1,0 +1,80 @@
+{% extends "layouts.admin" %}
+{% set nav = "site-map" %}
+{% import "components.ui" as ui %}
+{% block title %}{{ item.label if item else __("Add menu item") }}{% endblock %}
+{% block content %}
+{% set menu_url = "/admin/menu-items?locale=" ~ menu_locale %}
+<div class="mb-6">
+    <nav class="breadcrumb" aria-label="{{ __('Breadcrumb') }}"><a href="/admin/menu-items">{{ __("Site map") }}</a><span aria-hidden="true">/</span><a href="{{ menu_url }}">{{ __("Main menu") }}</a></nav>
+    <h1 class="page-title">{{ __("Edit :name", name=item.label) if item else __("Add menu item") }}</h1>
+</div>
+
+<form method="POST" action="{{ '/admin/menu-items/' ~ item.id if item else '/admin/menu-items' }}" class="card max-w-xl space-y-5" data-link-form>
+    {{ csrf_field() }}
+    {% if item %}<input type="hidden" name="_method" value="PUT">{% else %}<input type="hidden" name="locale" value="{{ menu_locale }}">{% endif %}
+
+    <div>
+        <span class="label">{{ __("Menu") }}</span>
+        {% for option in locales if option.code == menu_locale %}<p class="input flex items-center bg-surface-sunken" lang="{{ option.code }}">{{ option.label }}</p>{% endfor %}
+    </div>
+    <div>
+        <label class="label" for="label">{{ __("Label") }}</label>
+        <input class="input {{ 'input-error' if error('label') }}" id="label" name="label" value="{{ old('label', defaults.label or '') }}" required maxlength="100">
+        <p class="help">{{ __("The text readers see in the menu.") }}</p>
+        {{ ui.field_error('label') }}
+    </div>
+    <div>
+        <label class="label" for="link_type">{{ __("Links to") }}</label>
+        {% set link_type = old('link_type', defaults.link_type) %}
+        <select class="input" id="link_type" name="link_type" data-link-type>
+            {% for type in link_types %}<option value="{{ type }}" {% if type == link_type %}selected{% endif %}>{{ __("link." ~ type) }}</option>{% endfor %}
+        </select>
+        {{ ui.field_error('link_type') }}
+    </div>
+    <div data-link-target="page">
+        <label class="label" for="page_id">{{ __("Page") }}</label>
+        {% set page_id = old('page_id', defaults.page_id) %}
+        <select class="input {{ 'input-error' if error('page_id') }}" id="page_id" name="page_id">
+            <option value="">—</option>
+            {% for page in pages %}<option value="{{ page.id }}" {% if page.id|string == page_id|string %}selected{% endif %}>{{ page.label }}</option>{% endfor %}
+        </select>
+        <p class="help">{% if pages %}{{ __("Pages in this language. Drafts stay out of the menu until they are published.") }}{% else %}{{ __("No pages in this language yet.") }}{% endif %} <a href="/admin/pages/create?locale={{ menu_locale }}" class="btn-link">{{ __("New page") }}</a></p>
+        {{ ui.field_error('page_id') }}
+    </div>
+    <div data-link-target="content_type">
+        <label class="label" for="content_type_id">{{ __("Content type") }}</label>
+        {% set content_type_id = old('content_type_id', item.content_type_id if item else '') %}
+        <select class="input {{ 'input-error' if error('content_type_id') }}" id="content_type_id" name="content_type_id">
+            <option value="">—</option>
+            {% for ct in content_types %}<option value="{{ ct.id }}" {% if ct.id|string == content_type_id|string %}selected{% endif %}>{{ __(ct.name) }}</option>{% endfor %}
+        </select>
+        <p class="help">{{ __("Links to the list of everything published in that content type.") }}</p>
+        {{ ui.field_error('content_type_id') }}
+    </div>
+    <div data-link-target="url">
+        <label class="label" for="url">{{ __("Address") }}</label>
+        <input class="input font-mono {{ 'input-error' if error('url') }}" id="url" name="url" value="{{ old('url', item.url if item and item.url else '') }}" maxlength="500" placeholder="/content/articles/hello">
+        <p class="help">{{ __("A path on this site, such as /content/articles/hello, or a full address starting with https://.") }}</p>
+        {{ ui.field_error('url') }}
+    </div>
+    <div>
+        <label class="label" for="parent_id">{{ __("Position") }}</label>
+        {% if has_children %}
+            <p class="input flex items-center bg-surface-sunken">{{ __("Top level") }}</p>
+            <p class="help">{{ __("This item has sub-items, so it stays at the top level.") }}</p>
+        {% else %}
+            {% set parent_id = old('parent_id', defaults.parent_id) %}
+            <select class="input {{ 'input-error' if error('parent_id') }}" id="parent_id" name="parent_id">
+                <option value="">{{ __("Top level") }}</option>
+                {% for parent in parents %}<option value="{{ parent.id }}" {% if parent.id|string == parent_id|string %}selected{% endif %}>{{ __("Under “:label”", label=parent.label) }}</option>{% endfor %}
+            </select>
+            <p class="help">{{ __("A sub-item appears in its parent's dropdown. Use the arrows on the menu page to change the order.") }}</p>
+        {% endif %}
+        {{ ui.field_error('parent_id') }}
+    </div>
+    <div class="flex items-center gap-3">
+        <button type="submit" class="btn btn-primary">{{ __("Save menu item") }}</button>
+        <a href="{{ menu_url }}" class="btn-link">{{ __("Cancel") }}</a>
+    </div>
+</form>
+{% endblock %}

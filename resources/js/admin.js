@@ -813,3 +813,14 @@ if (sidebar && menuToggle) {
         }
     });
 }
+
+// A menu item's form shows only the target field its link type uses...
+document.querySelectorAll('[data-link-form]').forEach((form) => {
+    const type = form.querySelector('[data-link-type]');
+    const sync = () =>
+        form.querySelectorAll('[data-link-target]').forEach((field) => {
+            field.hidden = field.dataset.linkTarget !== type.value;
+        });
+    type.addEventListener('change', sync);
+    sync();
+});

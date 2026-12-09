@@ -3,7 +3,7 @@ use laravel::http::{Next, middleware};
 use laravel::prelude::*;
 use laravel::view;
 
-use crate::models::{AuditLog, Role, User};
+use crate::models::{AuditLog, MenuItem, Role, User};
 use crate::support::i18n::{self, Locale};
 
 /// Adds a nonce-based Content-Security-Policy plus the headers `SecurityHeaders` leaves out...
@@ -82,12 +82,15 @@ pub async fn set_locale(request: Request, next: Next) -> Response {
     next.run(request).await
 }
 
-/// Runs a public page in the language its URL names, whatever the reader's preference...
+/// Runs a public page in the language its URL names, whatever the reader's preference, and shares that
+/// language's main menu with the page...
 #[middleware]
-pub async fn public_locale(request: Request, next: Next, locale: Locale) -> Response {
+pub async fn public_locale(request: Request, next: Next, locale: Locale) -> laravel::Result<Response> {
     use_locale(locale);
+    view::share("menu", MenuItem::menu(locale).await?);
+    view::share("current_path", request.path().to_owned());
 
-    next.run(request).await
+    Ok(next.run(request).await)
 }
 
 fn use_locale(locale: Locale) {
