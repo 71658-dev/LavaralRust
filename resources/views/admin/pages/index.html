@@ -1,0 +1,55 @@
+{% extends "layouts.admin" %}
+{% set nav = "site-map" %}
+{% import "components.ui" as ui %}
+{% import "components.icons" as icons %}
+{% block title %}{{ __("Pages") }}{% endblock %}
+{% block content %}
+{% call ui.site_map_header("pages") %}
+    <a href="/admin/pages/create{{ '?locale=' ~ locale_filter if locale_filter else '' }}" class="btn btn-primary">{{ icons.icon("plus", 16, 2.2) }}{{ __("New page") }}</a>
+{% endcall %}
+
+<div class="mb-4">{{ ui.locale_filter(locales, "/admin/pages?", locale_filter, all_url="/admin/pages") }}</div>
+
+{# Phones get one card per page; the table needs more width than they have #}
+<ul class="flex flex-col gap-3 md:hidden">
+    {% for page in pages.data %}
+        <li class="card flex flex-col gap-3 p-4">
+            <div class="flex min-w-0 flex-col gap-0.5">
+                <span class="font-semibold">{{ page.title }}</span>
+                <span class="truncate font-mono text-xs text-muted">/pages/{{ page.slug }}</span>
+            </div>
+            <div class="flex flex-wrap items-center gap-1.5">{{ ui.locale_badge(page.locale) }}{{ ui.status_badge(page.status) }}</div>
+            <div class="flex gap-2">
+                <a href="/admin/pages/{{ page.id }}/edit" class="btn min-h-10 flex-1 text-sm">{{ __("Edit") }}</a>
+                <a href="/admin/menu-items/create?locale={{ page.locale }}&page={{ page.id }}" class="btn min-h-10 flex-1 text-sm">{{ __("Add to menu") }}</a>
+            </div>
+        </li>
+    {% else %}
+        <li class="card p-4 text-muted">{{ __("No pages yet.") }}</li>
+    {% endfor %}
+</ul>
+
+<div class="card hidden overflow-x-auto p-0 md:block">
+    <table class="table">
+        <thead><tr><th>{{ __("Title") }}</th><th>{{ __("Language") }}</th><th>{{ __("Status") }}</th><th>{{ __("Updated") }}</th><th></th></tr></thead>
+        <tbody>
+        {% for page in pages.data %}
+            <tr>
+                <td class="font-medium">{{ page.title }}<div class="font-mono text-xs text-muted">/pages/{{ page.slug }}</div></td>
+                <td>{{ ui.locale_badge(page.locale) }}</td>
+                <td>{{ ui.status_badge(page.status) }}</td>
+                <td class="whitespace-nowrap text-ink-2">{{ page.updated_at|date("%Y-%m-%d %H:%M") }}</td>
+                <td class="whitespace-nowrap text-right">
+                    {% if page.status == "published" %}<a href="{{ locale_url('/pages/' ~ page.slug, page.locale) }}" class="btn-link">{{ __("View") }}</a>{% endif %}
+                    <a href="/admin/menu-items/create?locale={{ page.locale }}&page={{ page.id }}" class="btn-link ml-3">{{ __("Add to menu") }}</a>
+                    <a href="/admin/pages/{{ page.id }}/edit" class="btn-link ml-3">{{ __("Edit") }}</a>
+                </td>
+            </tr>
+        {% else %}
+            <tr><td colspan="5" class="text-muted">{{ __("No pages yet.") }}</td></tr>
+        {% endfor %}
+        </tbody>
+    </table>
+</div>
+{{ ui.pagination(pages) }}
+{% endblock %}

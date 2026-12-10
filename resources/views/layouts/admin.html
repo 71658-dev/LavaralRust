@@ -31,6 +31,9 @@
                 {{ nav_link("/admin", "Dashboard", "dashboard", active == "dashboard") }}
                 {{ nav_link("/admin#content-types", "Content", "content", active == "content") }}
                 {{ nav_link("/admin/media", "Media", "media", active == "media") }}
+                {% if auth_user.role in ["admin", "editor"] %}
+                    {{ nav_link("/admin/menu-items", "Site map", "sitemap", active == "site-map") }}
+                {% endif %}
                 {% if auth_user.role == "admin" %}
                     {{ nav_link("/admin/content-types", "Content types", "layers", active == "content-types") }}
                     {{ nav_link("/admin/users", "Users", "users", active == "users") }}

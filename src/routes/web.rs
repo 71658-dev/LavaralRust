@@ -5,10 +5,12 @@ use laravel::rate_limit::Limit;
 use laravel::time::ToSpan;
 
 use crate::http::handlers::admin::{
-    account, content_types, dashboard, entries, markdown_previews, media, other_sessions, users,
+    account, content_types, dashboard, entries, markdown_previews, media, menu_item_positions, menu_items,
+    other_sessions, pages, users,
 };
 use crate::http::handlers::{
-    forgot_passwords, home, locale, password_resets, published_entries, published_types, sessions,
+    forgot_passwords, home, locale, password_resets, published_entries, published_pages, published_types, sessions,
+    sitemaps,
 };
 use crate::http::middleware::{ensure_active, ensure_role, public_locale};
 use crate::models::Role;
@@ -26,8 +28,11 @@ pub fn routes(route: &mut Router) {
             route.get("/", home::index);
             route.get("/content/{type}", published_types::show);
             route.get("/content/{type}/{slug}", published_entries::show);
+            route.get("/pages/{slug}", published_pages::show);
         });
     }
+
+    route.get("/sitemap.xml", sitemaps::show);
 
     route.put("/locale", locale::update);
 
@@ -87,6 +92,23 @@ pub fn routes(route: &mut Router) {
                 Timeout::after(10.minutes()),
             ));
             route.delete("/media/{media}", media::destroy);
+
+            route.middleware(ensure_role(Role::Editor)).group(|route| {
+                route.get("/menu-items", menu_items::index);
+                route.get("/menu-items/create", menu_items::create);
+                route.post("/menu-items", menu_items::store);
+                route.get("/menu-items/{menu_item}/edit", menu_items::edit);
+                route.put("/menu-items/{menu_item}", menu_items::update);
+                route.delete("/menu-items/{menu_item}", menu_items::destroy);
+                route.put("/menu-items/{menu_item}/position", menu_item_positions::update);
+
+                route.get("/pages", pages::index);
+                route.get("/pages/create", pages::create);
+                route.post("/pages", pages::store);
+                route.get("/pages/{page}/edit", pages::edit);
+                route.put("/pages/{page}", pages::update);
+                route.delete("/pages/{page}", pages::destroy);
+            });
 
             route.middleware(ensure_role(Role::Admin)).group(|route| {
                 route.get("/content-types", content_types::index);

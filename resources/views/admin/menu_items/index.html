@@ -1,0 +1,73 @@
+{% extends "layouts.admin" %}
+{% set nav = "site-map" %}
+{% import "components.ui" as ui %}
+{% import "components.icons" as icons %}
+{% block title %}{{ __("Main menu") }}{% endblock %}
+{% block content %}
+{% macro move_button(item, direction, label, icon, disabled) %}
+    <form method="POST" action="/admin/menu-items/{{ item.id }}/position">
+        {{ csrf_field() }}
+        <input type="hidden" name="_method" value="PUT">
+        <input type="hidden" name="direction" value="{{ direction }}">
+        <button type="submit" class="btn-icon text-ink-2 hover:bg-chip hover:text-ink disabled:opacity-30 disabled:hover:bg-transparent" aria-label="{{ __(label) }}: {{ item.label }}" title="{{ __(label) }}" {% if disabled %}disabled{% endif %}>{{ icons.icon(icon, 16) }}</button>
+    </form>
+{% endmacro %}
+{% macro menu_row(item, top_level) %}
+    <div class="menu-row">
+        <div class="flex min-w-0 flex-1 basis-60 flex-col gap-1">
+            <span class="font-semibold">{{ item.label }}</span>
+            <span class="flex flex-wrap items-center gap-2 text-[13px] text-muted">
+                <span class="badge badge-muted">{{ __("link." ~ item.link_type) }}</span>
+                {% if item.href %}
+                    <a href="{{ item.href }}" class="truncate font-mono hover:text-accent">{{ item.target or item.href }}</a>
+                {% else %}
+                    <span class="font-medium text-accent-hover">{{ __("Not shown: the page is a draft or was deleted.") if item.link_type == "page" else __("Not shown: the content type was deleted.") }}</span>
+                {% endif %}
+            </span>
+        </div>
+        <div class="flex items-center gap-1">
+            {{ move_button(item, "up", "Move up", "arrow-up", item.is_first) }}
+            {{ move_button(item, "down", "Move down", "arrow-down", item.is_last) }}
+            {% if top_level %}
+                <a href="/admin/menu-items/create?locale={{ menu_locale }}&parent={{ item.id }}" class="btn min-h-10 px-3 text-sm">{{ icons.icon("plus", 14, 2.2) }}{{ __("Sub-item") }}</a>
+            {% endif %}
+            <a href="/admin/menu-items/{{ item.id }}/edit" class="btn min-h-10 px-3 text-sm">{{ __("Edit") }}</a>
+            <form method="POST" action="/admin/menu-items/{{ item.id }}" data-confirm="{{ __('Remove “:label” from the menu?', label=item.label) if not item.children else __('Remove “:label” and its sub-items from the menu?', label=item.label) }}">
+                {{ csrf_field() }}
+                <input type="hidden" name="_method" value="DELETE">
+                <button type="submit" class="btn-icon text-muted hover:bg-accent-soft hover:text-accent" aria-label="{{ __('Delete') }}: {{ item.label }}" title="{{ __('Delete') }}">{{ icons.icon("trash", 16) }}</button>
+            </form>
+        </div>
+    </div>
+{% endmacro %}
+{% call ui.site_map_header("menu") %}
+    <a href="/admin/menu-items/create?locale={{ menu_locale }}" class="btn btn-primary">{{ icons.icon("plus", 16, 2.2) }}{{ __("Add menu item") }}</a>
+{% endcall %}
+
+<div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+    {{ ui.locale_filter(locales, "/admin/menu-items?", menu_locale) }}
+    <p class="text-sm text-muted">{{ __("Each language has its own menu. Sub-items open from their parent.") }}</p>
+</div>
+
+<section class="card p-0" aria-label="{{ __('Main menu') }}">
+    {% if rows %}
+        <ol class="divide-y divide-divider-soft">
+            {% for item in rows %}
+                <li>
+                    {{ menu_row(item, true) }}
+                    {% if item.children %}
+                        <ol class="menu-children mb-3 divide-y divide-divider-soft">
+                            {% for child in item.children %}<li>{{ menu_row(child, false) }}</li>{% endfor %}
+                        </ol>
+                    {% endif %}
+                </li>
+            {% endfor %}
+        </ol>
+    {% else %}
+        <div class="flex flex-col items-start gap-3 p-6">
+            <p class="font-semibold">{{ __("This menu is empty.") }}</p>
+            <p class="text-sm text-muted">{{ __("Until you add an item, the site shows a single “Latest” link to the home page.") }}</p>
+        </div>
+    {% endif %}
+</section>
+{% endblock %}

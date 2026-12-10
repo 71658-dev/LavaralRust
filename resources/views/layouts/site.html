@@ -1,4 +1,5 @@
 {% import "components.ui" as ui %}
+{% import "components.icons" as icons %}
 {% set active = nav if nav is defined else "" %}
 <!DOCTYPE html>
 <html lang="{{ locale }}">
@@ -18,7 +19,23 @@
                 <span class="font-display text-[19px] font-bold tracking-[-0.01em]">{{ app_name }}</span>
             </a>
             <nav aria-label="{{ __('Main') }}" class="flex flex-wrap items-center gap-1 text-[15px] font-medium">
-                <a href="{{ locale_url('/') }}" class="site-nav-link" {% if active == "latest" %}aria-current="page"{% endif %}>{{ __("Latest") }}</a>
+                {% set here = current_path if current_path is defined else "" %}
+                {% for link in (menu if menu is defined else []) %}
+                    {% if link.children %}
+                        {% set inside = here in ([link.url] + link.children|map(attribute="url")|list) %}
+                        <details class="site-nav-menu relative">
+                            <summary class="site-nav-link" {% if inside %}aria-current="true"{% endif %}>{{ link.label }}{{ icons.icon("chevron-down", 14, 2.2) }}</summary>
+                            <div class="site-nav-panel">
+                                <a href="{{ link.url }}" {% if here == link.url %}aria-current="page"{% endif %}>{{ link.label }}</a>
+                                {% for child in link.children %}<a href="{{ child.url }}" {% if here == child.url %}aria-current="page"{% endif %}>{{ child.label }}</a>{% endfor %}
+                            </div>
+                        </details>
+                    {% else %}
+                        <a href="{{ link.url }}" class="site-nav-link" {% if here == link.url %}aria-current="page"{% endif %}>{{ link.label }}</a>
+                    {% endif %}
+                {% else %}
+                    <a href="{{ locale_url('/') }}" class="site-nav-link" {% if active == "latest" %}aria-current="page"{% endif %}>{{ __("Latest") }}</a>
+                {% endfor %}
             </nav>
             <div class="w-full sm:w-auto">{{ ui.locale_switcher(alternates if alternates is defined else locales, locale) }}</div>
         </div>

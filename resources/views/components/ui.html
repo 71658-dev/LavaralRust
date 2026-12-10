@@ -66,3 +66,30 @@
         {% endfor %}
     </div>
 {% endmacro %}
+
+{# The two halves of the site map, the main menu and the standalone pages, with the page's main action. #}
+{% macro site_map_header(current) %}
+    <div class="page-header mb-6">
+        <div>
+            <h1 class="page-title">{{ __("Site map") }}</h1>
+            <p class="page-description">{{ __("Shape the public site: its main menu and its standalone pages.") }}</p>
+        </div>
+        {{ caller() }}
+    </div>
+    <nav class="mb-6 flex flex-wrap gap-1 border-b border-border" aria-label="{{ __('Site map') }}">
+        <a href="/admin/menu-items" class="site-map-tab" {% if current == "menu" %}aria-current="page"{% endif %}>{{ __("Main menu") }}</a>
+        <a href="/admin/pages" class="site-map-tab" {% if current == "pages" %}aria-current="page"{% endif %}>{{ __("Pages") }}</a>
+    </nav>
+{% endmacro %}
+
+{# One button per language that narrows a list to it; `base` already ends in `?` or `&`. #}
+{% macro locale_filter(options, base, current, all_url=none) %}
+    <nav class="flex flex-wrap gap-1" aria-label="{{ __('Language') }}">
+        {% if all_url %}
+            <a href="{{ all_url }}" class="btn min-h-10 text-sm {{ 'btn-dark' if not current }}" {% if not current %}aria-current="page"{% endif %}>{{ __("All languages") }}</a>
+        {% endif %}
+        {% for option in options %}
+            <a href="{{ base }}locale={{ option.code }}" lang="{{ option.code }}" class="btn min-h-10 text-sm {{ 'btn-dark' if current == option.code }}" {% if current == option.code %}aria-current="page"{% endif %}>{{ option.label }}</a>
+        {% endfor %}
+    </nav>
+{% endmacro %}

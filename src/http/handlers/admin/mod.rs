@@ -4,5 +4,8 @@ pub mod dashboard;
 pub mod entries;
 pub mod markdown_previews;
 pub mod media;
+pub mod menu_item_positions;
+pub mod menu_items;
 pub mod other_sessions;
+pub mod pages;
 pub mod users;
